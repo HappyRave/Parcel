@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS apps (
 CREATE TABLE IF NOT EXISTS hosts (
     id INTEGER PRIMARY KEY,
     host TEXT NOT NULL UNIQUE,
-    service TEXT, domain TEXT, country TEXT, city TEXT, lat REAL, lon REAL, asn INTEGER, network TEXT
+    service TEXT, domain TEXT, country TEXT, city TEXT, lat REAL, lon REAL, asn INTEGER, network TEXT,
+    device TEXT, maker TEXT, port TEXT, addrs TEXT
 );
 CREATE TABLE IF NOT EXISTS minute (
     t INTEGER NOT NULL, app INTEGER NOT NULL, host INTEGER NOT NULL,
@@ -105,9 +106,16 @@ impl Store {
         let cols: Vec<String> = stmt
             .query_map([], |r| r.get(1))?
             .collect::<rusqlite::Result<_>>()?;
-        for col in ["lat", "lon"] {
+        for (col, kind) in [
+            ("lat", "REAL"),
+            ("lon", "REAL"),
+            ("device", "TEXT"),
+            ("maker", "TEXT"),
+            ("port", "TEXT"),
+            ("addrs", "TEXT"),
+        ] {
             if !cols.iter().any(|c| c == col) {
-                db.execute(&format!("ALTER TABLE hosts ADD COLUMN {col} REAL"), [])?;
+                db.execute(&format!("ALTER TABLE hosts ADD COLUMN {col} {kind}"), [])?;
             }
         }
         Ok(())
@@ -130,12 +138,15 @@ impl Store {
                  ON CONFLICT (path) DO UPDATE SET name = excluded.name RETURNING id",
             )?;
             let mut host_id = tx.prepare_cached(
-                "INSERT INTO hosts (host, service, domain, country, city, lat, lon, asn, network)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                "INSERT INTO hosts (host, service, domain, country, city, lat, lon, asn, network,
+                   device, maker, port, addrs)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
                  ON CONFLICT (host) DO UPDATE SET service = excluded.service,
                    domain = excluded.domain, country = excluded.country, city = excluded.city,
                    lat = COALESCE(excluded.lat, lat), lon = COALESCE(excluded.lon, lon),
-                   asn = excluded.asn, network = excluded.network
+                   asn = excluded.asn, network = excluded.network, device = excluded.device,
+                   maker = excluded.maker, port = COALESCE(excluded.port, port),
+                   addrs = excluded.addrs
                  RETURNING id",
             )?;
             for app in apps {
@@ -143,8 +154,19 @@ impl Store {
                 for h in &app.hosts {
                     let hid: i64 = host_id.query_row(
                         params![
-                            h.host, h.service, h.domain, h.country, h.city, h.lat, h.lon, h.asn,
-                            h.network
+                            h.host,
+                            h.service,
+                            h.domain,
+                            h.country,
+                            h.city,
+                            h.lat,
+                            h.lon,
+                            h.asn,
+                            h.network,
+                            h.device,
+                            h.maker,
+                            h.port,
+                            (!h.addrs.is_empty()).then(|| h.addrs.join(" ")),
                         ],
                         |r| r.get(0),
                     )?;
@@ -226,7 +248,8 @@ impl Store {
         };
         let mut stmt = self.db.prepare_cached(&format!(
             "SELECT a.path, a.name, h.host, h.service, h.domain, h.country, h.city, h.lat, h.lon,
-                    h.asn, h.network, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
+                    h.asn, h.network, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup),
+                    h.device, h.maker, h.port, h.addrs
              FROM {table} t JOIN apps a ON a.id = t.app JOIN hosts h ON h.id = t.host
              WHERE t.t BETWEEN ?1 AND ?2
              GROUP BY t.app, t.host"
@@ -250,6 +273,10 @@ impl Store {
                 up: n(12)?,
                 packets_down: n(13)?,
                 packets_up: n(14)?,
+                device: r.get(15)?,
+                maker: r.get(16)?,
+                port: r.get(17)?,
+                addrs: addrs(r.get(18)?),
             };
             Ok((path, name, host))
         })?;
@@ -392,7 +419,8 @@ impl Store {
         };
         let mut stmt = tx.prepare_cached(&format!(
             "SELECT (t.t * ?3 / ?4) * ?4 AS b, h.host, h.service, h.domain, h.country, h.city,
-                    h.lat, h.lon, h.asn, h.network, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
+                    h.lat, h.lon, h.asn, h.network, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup),
+                    h.device, h.maker, h.port, h.addrs
              FROM {table} t JOIN apps a ON a.id = t.app JOIN hosts h ON h.id = t.host
              WHERE t.t BETWEEN ?1 AND ?2 AND a.path = ?5
              GROUP BY b, t.host"
@@ -414,6 +442,10 @@ impl Store {
                 up: n(11)?,
                 packets_down: n(12)?,
                 packets_up: n(13)?,
+                device: r.get(14)?,
+                maker: r.get(15)?,
+                port: r.get(16)?,
+                addrs: addrs(r.get(17)?),
             };
             Ok((n(0)?, host))
         })?;
@@ -498,6 +530,13 @@ impl Recorder {
     }
 }
 
+/// The `addrs` column: space-separated addresses.
+fn addrs(column: Option<String>) -> Vec<String> {
+    column
+        .map(|s| s.split(' ').map(str::to_owned).collect())
+        .unwrap_or_default()
+}
+
 /// Adds `more` into `into`, matching apps by path and hosts by name; newer metadata wins.
 fn merge(into: &mut Vec<AppRate>, more: &[AppRate]) {
     for app in more {
@@ -518,9 +557,11 @@ fn merge(into: &mut Vec<AppRate>, more: &[AppRate]) {
                 Some(x) => {
                     let (down, up, pd, pu, lat, lon) =
                         (x.down, x.up, x.packets_down, x.packets_up, x.lat, x.lon);
+                    let port = x.port.take();
                     x.clone_from(h);
                     x.lat = h.lat.or(lat);
                     x.lon = h.lon.or(lon);
+                    x.port = h.port.clone().or(port);
                     x.down += down;
                     x.up += up;
                     x.packets_down += pd;
@@ -778,6 +819,52 @@ mod tests {
         let usage = s.usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0).unwrap();
         assert_eq!(usage[0].hosts[0].service.as_deref(), Some("X"));
         assert_eq!(usage[0].hosts[0].down, 2);
+    }
+
+    fn lan_host(port: Option<&str>) -> HostRate {
+        HostRate {
+            device: Some("Living Room".into()),
+            maker: Some("Sonos".into()),
+            port: port.map(Into::into),
+            addrs: vec!["192.168.1.19".into(), "fe80::19".into()],
+            ..host("5c:aa:fd:01:02:03", 1, 0)
+        }
+    }
+
+    #[test]
+    fn lan_devices_keep_their_details_and_last_known_port() {
+        let mut s = Store::open_in_memory().unwrap();
+        s.add(T0, 0, &[app("a", vec![lan_host(Some("mDNS"))])])
+            .unwrap();
+        s.add(T0 + MINUTE_MS, 0, &[app("a", vec![lan_host(None)])])
+            .unwrap();
+        let usage = s.usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0).unwrap();
+        assert_eq!(
+            usage[0].hosts[0],
+            HostRate {
+                down: 2,
+                packets_down: 2,
+                packets_up: 2,
+                ..lan_host(Some("mDNS"))
+            }
+        );
+        let bins = s
+            .series(T0, T0 + 2 * MINUTE_MS, MINUTE_MS, Some("a"))
+            .unwrap();
+        assert_eq!(bins[0].apps[0].hosts[0].addrs.len(), 2);
+    }
+
+    #[test]
+    fn an_old_hosts_table_gains_the_device_columns() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE hosts (id INTEGER PRIMARY KEY, host TEXT NOT NULL UNIQUE,
+               service TEXT, domain TEXT, country TEXT, city TEXT, asn INTEGER, network TEXT);",
+        )
+        .unwrap();
+        let mut s = Store::init(db).unwrap();
+        s.add(T0, 0, &[app("a", vec![lan_host(Some("DNS"))])])
+            .unwrap();
     }
 
     #[test]

@@ -58,7 +58,9 @@ impl Default for Naming {
     }
 }
 
-fn is_local(ip: IpAddr) -> bool {
+/// LAN-side: private, link-local, loopback, multicast, broadcast (not carrier-grade NAT).
+#[must_use]
+pub fn is_local(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
             v4.is_private()

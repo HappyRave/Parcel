@@ -27,7 +27,29 @@ export function count(n: number): string {
   return Math.round(n).toLocaleString("en-US");
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+type HostLines = {
+  host: string;
+  service: string | null;
+  device: string | null;
+  maker: string | null;
+  port: string | null;
+  addrs: string[];
+};
+
+/**
+ * A host row's two lines and tooltip. LAN and loopback rows (they carry addresses) read
+ * `Living Room` over `Sonos · mDNS · 192.168.1.19`; others the service over the host.
+ */
+export function hostLines(h: HostLines): { title: string; detail: string | null; tip: string } {
+  if (h.addrs.length) {
+    const detail = [h.maker, h.port, h.addrs[0]].filter(Boolean).join(" · ");
+    return { title: h.device ?? h.service ?? h.addrs[0], detail, tip: h.addrs.join("\n") };
+  }
+  const title = h.service ?? h.host;
+  return { title, detail: title !== h.host ? h.host : null, tip: h.host };
+}
+
+const MONTHS =["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** A local day (days since 1970-01-01) as `[day of month, month index, year]`. */
 function civil(day: number): [number, number, number] {

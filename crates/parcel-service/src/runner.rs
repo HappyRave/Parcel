@@ -16,6 +16,7 @@ use parcel_ipc::pipe::{self, Greeter, PIPE_NAME};
 use tokio::sync::broadcast;
 
 use crate::capture::etw::Etw;
+use crate::capture::lan::LanTable;
 use crate::capture::npcap::{self, Npcap};
 use crate::capture::ports::PortTable;
 use crate::favicon::Favicons;
@@ -118,6 +119,7 @@ fn session(
     let mut npcap = Npcap::default();
     let mut etw = Etw::default();
     let mut ports = PortTable::default();
+    let mut lan = LanTable::default();
     let npcap_result = npcap.start(events.clone());
     let npcap_on = npcap_result.is_ok();
     // Only a missing Npcap is worth watching for: any other failure would restart in a loop.
@@ -127,6 +129,7 @@ fn session(
     }
     let etw_on = start(&mut etw, &events);
     start(&mut ports, &events);
+    start(&mut lan, &events);
     if !npcap_on && !etw_on {
         tracing::error!("nothing is capturing: install Npcap or run as administrator");
     }
@@ -191,6 +194,7 @@ fn session(
     npcap.stop();
     etw.stop();
     ports.stop();
+    lan.stop();
     drop(events);
     if engine.join().is_err() {
         return Err("engine thread panicked".into());

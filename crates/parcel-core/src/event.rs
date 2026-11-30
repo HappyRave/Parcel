@@ -74,6 +74,37 @@ pub enum Event {
     Ports { at: Millis, owners: Vec<PortOwner> },
     /// A process started from `image` (full path). Lets a process be named after it exits.
     ProcessStart { at: Millis, pid: u32, image: String },
+    /// A name a LAN device goes by, from its own announcements or a reverse lookup.
+    DeviceName {
+        at: Millis,
+        ip: IpAddr,
+        name: String,
+        source: DeviceSource,
+    },
+    /// A snapshot of the OS's neighbour table: the hardware address behind each LAN address.
+    Neighbors { at: Millis, entries: Vec<Neighbor> },
+    /// The default gateways (routers) of the moment.
+    Gateways { at: Millis, ips: Vec<IpAddr> },
+}
+
+/// Where a device name comes from, worst first: a better source replaces a worse one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DeviceSource {
+    Llmnr,
+    /// Reverse lookup through the OS resolver (DNS PTR, else NetBIOS / LLMNR).
+    Ptr,
+    Netbios,
+    /// The host name a device announces over mDNS (`Living-Room.local`).
+    MdnsHost,
+    /// A service instance a device announces over mDNS (`Living Room`).
+    MdnsInstance,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Neighbor {
+    pub ip: IpAddr,
+    pub mac: [u8; 6],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

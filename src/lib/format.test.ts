@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { bytes, count, dayLabel, daySpan, monthLabel, parts, rate } from "./format";
+import { bytes, count, dayLabel, daySpan, hostLines, monthLabel, parts, rate } from "./format";
+
+describe("hostLines", () => {
+  const none = { device: null, maker: null, port: null, addrs: [] as string[] };
+
+  it("reads LAN rows as device over maker · port · address", () => {
+    const h = { ...none, host: "5c:aa:fd:01:02:03", service: "Local network", device: "Living Room", maker: "Sonos", port: "mDNS", addrs: ["192.168.1.19", "fe80::19"] };
+    expect(hostLines(h)).toEqual({ title: "Living Room", detail: "Sonos · mDNS · 192.168.1.19", tip: "192.168.1.19\nfe80::19" });
+  });
+
+  it("falls back to the service for an unnamed LAN row", () => {
+    const h = { ...none, host: "224.0.0.251", service: "Local network", port: "mDNS", addrs: ["224.0.0.251"] };
+    expect(hostLines(h).title).toBe("Local network");
+    expect(hostLines(h).detail).toBe("mDNS · 224.0.0.251");
+  });
+
+  it("reads other rows as service over host", () => {
+    expect(hostLines({ ...none, host: "www.youtube.com", service: "YouTube" })).toEqual({ title: "YouTube", detail: "www.youtube.com", tip: "www.youtube.com" });
+    expect(hostLines({ ...none, host: "1.2.3.4", service: null }).detail).toBeNull();
+  });
+});
 
 // Local days since 1970-01-01.
 const NOV_30_2026 = 20_787;

@@ -31,6 +31,14 @@ export interface HostRate {
   asn: number | null;
   /** AS organization, e.g. "Google LLC". */
   network: string | null;
+  /** LAN and loopback rows: the device ("Router", "Living Room") or the app on the other end. */
+  device: string | null;
+  /** LAN rows: the hardware maker or "private MAC"; loopback rows: "This PC". */
+  maker: string | null;
+  /** LAN and loopback rows: the well-known port in use ("DNS"). */
+  port: string | null;
+  /** LAN and loopback rows: the device's addresses, IPv4 first. */
+  addrs: string[];
   down: number;
   up: number;
   packetsDown: number;
@@ -128,6 +136,10 @@ export interface HostRow {
   city: string | null;
   asn: number | null;
   network: string | null;
+  device: string | null;
+  maker: string | null;
+  port: string | null;
+  addrs: string[];
   packets: number;
   down: number;
   up: number;

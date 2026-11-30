@@ -1,6 +1,6 @@
 <script lang="ts">
   import { RANGES, siteIcon, type HostRow, type Range } from "$lib/api";
-  import { bytes, count } from "$lib/format";
+  import { bytes, count, hostLines } from "$lib/format";
   import Tile from "./Tile.svelte";
 
   let {
@@ -30,11 +30,12 @@
   <div class="rows">
     {#each hosts as h (h.host)}
       {@const network = h.asn ? `AS${h.asn} ${h.network ?? ""}` : ""}
+      {@const lines = hostLines(h)}
       <div class="hrow">
-        <Tile label={h.service ?? "?"} color={h.color} icon={siteIcon(h.service)} />
-        <div class="svc ell" title={h.host}>
-          <b class="ell">{h.service ?? h.host}</b>
-          {#if h.service && h.service !== h.host}<span class="ell">{h.host}</span>{/if}
+        <Tile label={h.device ?? h.service ?? "?"} color={h.color} icon={siteIcon(h.service)} />
+        <div class="svc ell" title={lines.tip}>
+          <b class="ell">{lines.title}</b>
+          {#if lines.detail}<span class="ell">{lines.detail}</span>{/if}
         </div>
         <div class="loc">
           {#if h.country}<span class="stamp">{h.country}</span>{/if}

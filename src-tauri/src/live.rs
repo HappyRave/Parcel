@@ -121,6 +121,11 @@ pub struct HostRow {
     pub city: Option<String>,
     pub asn: Option<u32>,
     pub network: Option<String>,
+    /// LAN and loopback rows: see `HostRate`.
+    pub device: Option<String>,
+    pub maker: Option<String>,
+    pub port: Option<String>,
+    pub addrs: Vec<String>,
     pub packets: u64,
     pub down: u64,
     pub up: u64,
@@ -523,9 +528,11 @@ pub(crate) fn merge_ticks<'a>(ticks: impl IntoIterator<Item = &'a Tick>) -> Vec<
                     Some(x) => {
                         let (down, up, pd, pu, lat, lon) =
                             (x.down, x.up, x.packets_down, x.packets_up, x.lat, x.lon);
+                        let port = x.port.take();
                         x.clone_from(h);
                         x.lat = h.lat.or(lat);
                         x.lon = h.lon.or(lon);
+                        x.port = h.port.clone().or(port);
                         x.down += down;
                         x.up += up;
                         x.packets_down += pd;
@@ -578,9 +585,11 @@ pub(crate) fn merge_usage(base: &mut Vec<AppRate>, more: Vec<AppRate>) {
                     Some(x) => {
                         let (down, up, pd, pu, lat, lon) =
                             (x.down, x.up, x.packets_down, x.packets_up, x.lat, x.lon);
+                        let port = x.port.take();
                         x.clone_from(&h);
                         x.lat = h.lat.or(lat);
                         x.lon = h.lon.or(lon);
+                        x.port = h.port.clone().or(port);
                         x.down += down;
                         x.up += up;
                         x.packets_down += pd;
@@ -703,6 +712,12 @@ fn hosts(
             row.city.clone_from(&h.city);
             row.asn = h.asn;
             row.network.clone_from(&h.network);
+            row.device.clone_from(&h.device);
+            row.maker.clone_from(&h.maker);
+            if h.port.is_some() {
+                row.port.clone_from(&h.port);
+            }
+            row.addrs.clone_from(&h.addrs);
             // An unnamed address gets the grey "?" tile.
             row.color = h.service.as_deref().and_then(color_of);
             row.packets += h.packets_down + h.packets_up;
@@ -1038,6 +1053,42 @@ mod tests {
         let x = &v.hosts[1];
         assert_eq!(x.spark[SPARK - 2..], [11, 22]);
         assert_eq!(x.service.as_deref(), Some("X"));
+    }
+
+    #[test]
+    fn lan_rows_keep_their_device_and_last_known_port() {
+        let device = |port: Option<&str>, down| HostRate {
+            device: Some("Router".into()),
+            maker: Some("TP-Link".into()),
+            port: port.map(Into::into),
+            addrs: vec!["192.168.1.1".into()],
+            ..host("aa:bb:cc:dd:ee:ff", down)
+        };
+        let mut l = live(vec![
+            tick(T, vec![app(r"C:\a.exe", vec![device(Some("DNS"), 10)])]),
+            tick(T + 1000, vec![app(r"C:\a.exe", vec![device(None, 10)])]),
+        ]);
+        l.select(Some(r"C:\a.exe".into()));
+        let h = &l.view().hosts[0];
+        assert_eq!(
+            (
+                h.device.as_deref(),
+                h.maker.as_deref(),
+                h.port.as_deref(),
+                h.addrs.as_slice()
+            ),
+            (
+                Some("Router"),
+                Some("TP-Link"),
+                Some("DNS"),
+                ["192.168.1.1".to_owned()].as_slice()
+            )
+        );
+        let merged = merge_ticks(&[
+            tick(T, vec![app(r"C:\a.exe", vec![device(Some("DNS"), 10)])]),
+            tick(T + 1000, vec![app(r"C:\a.exe", vec![device(None, 10)])]),
+        ]);
+        assert_eq!(merged[0].hosts[0].port.as_deref(), Some("DNS"));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { AppRate } from "$lib/api";
-  import { rate } from "$lib/format";
+  import { hostLines, rate } from "$lib/format";
 
   let {
     apps,
@@ -44,10 +44,11 @@
       <tbody>
         {#each selected?.hosts ?? [] as h (h.host)}
           {@const network = h.asn ? `AS${h.asn} ${h.network ?? ""}` : ""}
+          {@const lines = hostLines(h)}
           <tr>
-            <td class="name svc" title={h.host}>
-              <b>{h.service ?? h.host}</b>
-              {#if h.service && h.service !== h.host}<span>{h.host}</span>{/if}
+            <td class="name svc" title={lines.tip}>
+              <b>{lines.title}</b>
+              {#if lines.detail}<span>{lines.detail}</span>{/if}
             </td>
             <td class="loc">
               {#if h.country}<i class="stamp">{h.country}</i>{/if}

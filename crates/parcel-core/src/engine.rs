@@ -9,8 +9,12 @@ use parcel_ipc::messages::{AppRate, HostRate, Tick};
 
 use crate::event::{Dir, Event, Flow, Millis, NameSource, Proto, now_millis};
 use crate::geo::Geo;
-use crate::naming::{Named, Naming};
+use crate::lan::{Lan, port_label};
+use crate::naming::{LOCAL_NETWORK, Named, Naming, is_local};
 use crate::process::{App, Processes};
+
+/// Loopback rows: the maker line, and the device when the other end's app is unknown.
+const THIS_PC: &str = "This PC";
 
 /// Port owners, names and app lookups unused for this long are forgotten.
 const OWNER_TTL: Millis = 10 * 60_000;
@@ -77,25 +81,41 @@ impl Rates {
     }
 }
 
+/// The far end of a flow as the host table splits it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Remote {
+    ip: IpAddr,
+    /// Loopback only: the other end's socket, whose owner names the row.
+    peer: Option<(Proto, u16)>,
+    /// LAN and loopback only: the well-known port in use.
+    label: Option<&'static str>,
+}
+
 #[derive(Default)]
 struct Counts {
     total: Rates,
-    hosts: HashMap<IpAddr, Rates>,
+    hosts: HashMap<Remote, Rates>,
 }
 
 impl Counts {
-    fn add(&mut self, ip: IpAddr, dir: Dir, bytes: u64, packets: u64) {
+    fn add(&mut self, remote: Remote, dir: Dir, bytes: u64, packets: u64) {
         self.total.add(dir, bytes, packets);
-        self.hosts.entry(ip).or_default().add(dir, bytes, packets);
+        self.hosts
+            .entry(remote)
+            .or_default()
+            .add(dir, bytes, packets);
     }
 
     fn absorb(&mut self, other: Counts) {
         self.total.merge(other.total);
-        for (ip, r) in other.hosts {
-            self.hosts.entry(ip).or_default().merge(r);
+        for (remote, r) in other.hosts {
+            self.hosts.entry(remote).or_default().merge(r);
         }
     }
 }
+
+/// A row of an app's host table, with the bytes of the flow its port label came from.
+type HostRows = HashMap<String, (HostRate, u64)>;
 
 /// Folds the capture event stream into per-second totals by app and remote host.
 ///
@@ -112,6 +132,7 @@ pub struct Engine<P> {
     apps: HashMap<u32, (App, Millis)>,
     /// Executable paths from process start events, by pid.
     images: HashMap<u32, (String, Millis)>,
+    lan: Lan,
     second: HashMap<Option<u32>, Counts>,
     /// Unowned traffic by (protocol, local port), with the ticks it has waited.
     held: HashMap<(Proto, u16), (u8, Counts)>,
@@ -132,6 +153,7 @@ impl<P: Processes> Engine<P> {
             names: HashMap::new(),
             apps: HashMap::new(),
             images: HashMap::new(),
+            lan: Lan::default(),
             second: HashMap::new(),
             held: HashMap::new(),
             down: 0,
@@ -159,7 +181,8 @@ impl<P: Processes> Engine<P> {
                 bytes,
             } => {
                 self.learn_owner((flow.proto, flow.local.port()), pid, at);
-                if !self.npcap {
+                // Npcap captures hardware adapters only: loopback bytes are ETW's alone.
+                if !self.npcap || flow.remote.ip().is_loopback() {
                     self.count(Some(pid), flow, dir, bytes, false);
                 }
             }
@@ -189,6 +212,64 @@ impl<P: Processes> Engine<P> {
                 self.apps.remove(pid);
                 self.images.insert(*pid, (image.clone(), *at));
             }
+            Event::DeviceName {
+                at,
+                ip,
+                name,
+                source,
+            } => self.lan.name(*at, *ip, name, *source),
+            Event::Neighbors { at, entries } => self.lan.neighbors(*at, entries),
+            Event::Gateways { ips, .. } => self.lan.gateways(ips),
+        }
+    }
+
+    /// The row a remote shows as, without counts.
+    fn host_of(&mut self, remote: Remote, at: Millis, geo: &Geo) -> HostRate {
+        let ip = remote.ip;
+        let port = remote.label.map(str::to_owned);
+        if let Some(peer) = remote.peer {
+            let app = self.owners.get(&peer).map(|&(pid, _)| {
+                Self::app_of(&mut self.apps, &mut self.processes, &self.images, pid, at).name
+            });
+            let device = app.unwrap_or_else(|| THIS_PC.to_owned());
+            return HostRate {
+                host: format!("loopback:{device}"),
+                service: Some(LOCAL_NETWORK.to_owned()),
+                device: Some(device),
+                maker: Some(THIS_PC.to_owned()),
+                port,
+                addrs: vec![ip.to_string()],
+                ..HostRate::default()
+            };
+        }
+        let named = self.names.get(&ip).map(|(named, ..)| named);
+        if is_local(ip) || self.lan.is_neighbor(ip) {
+            let d = self.lan.device(ip);
+            return HostRate {
+                host: d.key,
+                service: Some(LOCAL_NETWORK.to_owned()),
+                device: d.name.or_else(|| named.map(|n| n.host.clone())),
+                maker: d.maker,
+                port,
+                addrs: d.addrs,
+                ..HostRate::default()
+            };
+        }
+        let place = geo.place(ip);
+        HostRate {
+            host: named.map_or_else(|| ip.to_string(), |n| n.host.clone()),
+            service: named.map_or_else(
+                || self.naming.bare_ip(ip, place.network.as_deref()),
+                |n| n.service.clone(),
+            ),
+            domain: named.and_then(|n| n.domain.clone()),
+            country: place.country,
+            city: place.city,
+            lat: place.lat,
+            lon: place.lon,
+            asn: place.asn,
+            network: place.network,
+            ..HostRate::default()
         }
     }
 
@@ -239,9 +320,11 @@ impl<P: Processes> Engine<P> {
     /// Closes the second ending at `at` and starts the next one.
     pub fn tick(&mut self, at: Millis) -> Tick {
         self.release_held();
-        let geo = self.geo.read().expect("geo lock");
-        let mut by_path: HashMap<String, (AppRate, HashMap<String, HostRate>)> = HashMap::new();
-        for (pid, counts) in self.second.drain() {
+        let geo = Arc::clone(&self.geo);
+        let geo = geo.read().expect("geo lock");
+        let mut by_path: HashMap<String, (AppRate, HostRows)> = HashMap::new();
+        let second: Vec<_> = self.second.drain().collect();
+        for (pid, counts) in second {
             let app = match pid {
                 None => App::unknown(),
                 Some(pid) => {
@@ -262,28 +345,18 @@ impl<P: Processes> Engine<P> {
             rate.up += counts.total.up;
             rate.packets_down += counts.total.packets_down;
             rate.packets_up += counts.total.packets_up;
-            for (ip, r) in counts.hosts {
-                let named = self.names.get(&ip).map(|(named, ..)| named);
-                let key = named.map_or_else(|| ip.to_string(), |n| n.host.clone());
-                let h = hosts.entry(key).or_insert_with_key(|host| {
-                    let place = geo.place(ip);
-                    let service = named.map_or_else(
-                        || self.naming.bare_ip(ip, place.network.as_deref()),
-                        |n| n.service.clone(),
-                    );
-                    HostRate {
-                        host: host.clone(),
-                        service,
-                        domain: named.and_then(|n| n.domain.clone()),
-                        country: place.country,
-                        city: place.city,
-                        lat: place.lat,
-                        lon: place.lon,
-                        asn: place.asn,
-                        network: place.network,
-                        ..HostRate::default()
-                    }
-                });
+            for (remote, r) in counts.hosts {
+                let row = self.host_of(remote, at, &geo);
+                let (h, labelled) = hosts
+                    .entry(row.host.clone())
+                    .or_insert_with(|| (HostRate { port: None, ..row }, 0));
+                // A row's port is the one its busiest labelled flow uses.
+                if let Some(label) = remote.label
+                    && r.down + r.up >= *labelled
+                {
+                    h.port = Some(label.to_owned());
+                    *labelled = r.down + r.up;
+                }
                 h.down += r.down;
                 h.up += r.up;
                 h.packets_down += r.packets_down;
@@ -293,7 +366,7 @@ impl<P: Processes> Engine<P> {
         let mut apps: Vec<AppRate> = by_path
             .into_values()
             .map(|(mut rate, hosts)| {
-                rate.hosts = hosts.into_values().collect();
+                rate.hosts = hosts.into_values().map(|(h, _)| h).collect();
                 rate.hosts.sort_by(|a, b| {
                     (b.down + b.up)
                         .cmp(&(a.down + a.up))
@@ -326,10 +399,24 @@ impl<P: Processes> Engine<P> {
     fn count(&mut self, pid: Option<u32>, flow: Flow, dir: Dir, bytes: u32, packet: bool) {
         let bytes = u64::from(bytes);
         let packets = u64::from(packet);
-        match dir {
-            Dir::In => self.down += bytes,
-            Dir::Out => self.up += bytes,
+        let ip = flow.remote.ip();
+        let loopback = ip.is_loopback();
+        // Loopback stays inside this PC: it is no network traffic.
+        if !loopback {
+            match dir {
+                Dir::In => self.down += bytes,
+                Dir::Out => self.up += bytes,
+            }
         }
+        let remote = Remote {
+            ip,
+            peer: loopback.then_some((flow.proto, flow.remote.port())),
+            label: if is_local(ip) || self.lan.is_neighbor(ip) {
+                port_label(flow.remote.port()).or_else(|| port_label(flow.local.port()))
+            } else {
+                None
+            },
+        };
         let counts = match pid {
             Some(pid) => self.second.entry(Some(pid)).or_default(),
             None => {
@@ -337,7 +424,7 @@ impl<P: Processes> Engine<P> {
                 &mut self.held.entry(key).or_default().1
             }
         };
-        counts.add(flow.remote.ip(), dir, bytes, packets);
+        counts.add(remote, dir, bytes, packets);
     }
 
     fn prune(&mut self, now: Millis) {
@@ -351,6 +438,7 @@ impl<P: Processes> Engine<P> {
         // comes from the process itself.
         self.images
             .retain(|_, (_, seen)| now.saturating_sub(*seen) < OWNER_TTL);
+        self.lan.prune(now);
         self.pruned = now;
     }
 }
@@ -360,7 +448,7 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
-    use crate::event::PortOwner;
+    use crate::event::{DeviceSource, Neighbor, PortOwner};
 
     /// Names every pid `app<pid>` at `C:\app<pid>.exe`; pids 1 and 2 are one app.
     struct Fake;
@@ -751,6 +839,157 @@ mod tests {
         e.apply(&transfer(9, 50000, "1.1.1.1", Dir::Out, 1));
         e.apply(&packet(50000, "1.1.1.1", Dir::In, 100));
         assert_eq!(e.tick(1000).apps[0].name, "curl");
+    }
+
+    fn udp_packet(local_port: u16, remote: &str, dir: Dir, bytes: u32) -> Event {
+        Event::Packet {
+            at: 0,
+            flow: Flow {
+                proto: Proto::Udp,
+                local: format!("192.168.1.10:{local_port}").parse().unwrap(),
+                remote: remote.parse().unwrap(),
+            },
+            dir,
+            bytes,
+        }
+    }
+
+    fn owner(port: u16, pid: u32) -> Event {
+        Event::Ports {
+            at: 0,
+            owners: vec![PortOwner {
+                proto: Proto::Udp,
+                port,
+                pid,
+            }],
+        }
+    }
+
+    const SONOS: [u8; 6] = [0x5c, 0xaa, 0xfd, 1, 2, 3];
+
+    #[test]
+    fn a_lan_device_is_one_row_with_its_name_maker_port_and_addresses() {
+        let tick = engine(
+            true,
+            &[
+                owner(5353, 7),
+                Event::Neighbors {
+                    at: 0,
+                    entries: vec![
+                        Neighbor {
+                            ip: "192.168.1.19".parse().unwrap(),
+                            mac: SONOS,
+                        },
+                        Neighbor {
+                            ip: "fe80::19".parse().unwrap(),
+                            mac: SONOS,
+                        },
+                    ],
+                },
+                Event::DeviceName {
+                    at: 0,
+                    ip: "fe80::19".parse().unwrap(),
+                    name: "Living Room".into(),
+                    source: DeviceSource::MdnsInstance,
+                },
+                udp_packet(5353, "192.168.1.19:5353", Dir::In, 300),
+                udp_packet(5353, "[fe80::19]:5353", Dir::In, 200),
+            ],
+        )
+        .tick(1000);
+        assert_eq!(
+            tick.apps[0].hosts,
+            vec![HostRate {
+                host: "5c:aa:fd:01:02:03".into(),
+                service: Some(LOCAL_NETWORK.into()),
+                device: Some("Living Room".into()),
+                maker: Some("Sonos".into()),
+                port: Some("mDNS".into()),
+                addrs: vec!["192.168.1.19".into(), "fe80::19".into()],
+                down: 500,
+                packets_down: 2,
+                ..HostRate::default()
+            }]
+        );
+    }
+
+    #[test]
+    fn the_router_row_shows_its_busiest_port() {
+        let tick = engine(
+            true,
+            &[
+                owner(50000, 7),
+                owner(50001, 7),
+                Event::Gateways {
+                    at: 0,
+                    ips: vec!["192.168.1.1".parse().unwrap()],
+                },
+                udp_packet(50000, "192.168.1.1:53", Dir::In, 900),
+                udp_packet(50001, "192.168.1.1:123", Dir::In, 90),
+            ],
+        )
+        .tick(1000);
+        let h = &tick.apps[0].hosts[0];
+        assert_eq!(
+            (h.device.as_deref(), h.port.as_deref(), h.down),
+            (Some("Router"), Some("DNS"), 990)
+        );
+    }
+
+    fn loopback(pid: u32, local: u16, remote: u16, dir: Dir, bytes: u32) -> Event {
+        Event::Transfer {
+            at: 0,
+            pid,
+            flow: Flow {
+                proto: Proto::Tcp,
+                local: format!("127.0.0.1:{local}").parse().unwrap(),
+                remote: format!("127.0.0.1:{remote}").parse().unwrap(),
+            },
+            dir,
+            bytes,
+        }
+    }
+
+    #[test]
+    fn loopback_names_the_app_on_the_other_end_and_stays_out_of_the_totals() {
+        let tick = engine(
+            true,
+            &[
+                loopback(3, 50000, 80, Dir::Out, 100),
+                loopback(4, 80, 50000, Dir::In, 100),
+            ],
+        )
+        .tick(1000);
+        assert_eq!((tick.down, tick.up), (0, 0));
+        let row = |name: &str| {
+            let app = tick.apps.iter().find(|a| a.name == name).unwrap();
+            let h = &app.hosts[0];
+            (
+                h.device.clone().unwrap(),
+                h.maker.clone().unwrap(),
+                h.port.clone(),
+                h.down + h.up,
+            )
+        };
+        assert_eq!(
+            row("app3"),
+            ("app4".into(), THIS_PC.into(), Some("HTTP".into()), 100)
+        );
+        assert_eq!(
+            row("app4"),
+            ("app3".into(), THIS_PC.into(), Some("HTTP".into()), 100)
+        );
+    }
+
+    #[test]
+    fn internet_hosts_get_no_lan_details() {
+        let tick = engine(
+            true,
+            &[owner(50000, 7), udp_packet(50000, "8.8.8.8:53", Dir::In, 1)],
+        )
+        .tick(1000);
+        let h = &tick.apps[0].hosts[0];
+        assert_eq!((&h.device, &h.port, h.addrs.len()), (&None, &None, 0));
     }
 
     #[test]

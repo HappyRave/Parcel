@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Bumped on any breaking change to the messages below.
-pub const PROTOCOL: u32 = 12;
+pub const PROTOCOL: u32 = 13;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -193,6 +193,19 @@ pub struct HostRate {
     pub asn: Option<u32>,
     /// AS organization, e.g. `Google LLC`.
     pub network: Option<String>,
+    /// LAN and loopback rows: the device (`Router`, `Living Room`, `Sonos device`) or, for
+    /// loopback, the app on the other end.
+    #[serde(default)]
+    pub device: Option<String>,
+    /// LAN rows: the hardware maker, or `private MAC`; loopback rows: `This PC`.
+    #[serde(default)]
+    pub maker: Option<String>,
+    /// LAN and loopback rows: the well-known port in use (`DNS`, `mDNS`).
+    #[serde(default)]
+    pub port: Option<String>,
+    /// LAN and loopback rows: the device's addresses, IPv4 first.
+    #[serde(default)]
+    pub addrs: Vec<String>,
     pub down: u64,
     pub up: u64,
     pub packets_down: u64,

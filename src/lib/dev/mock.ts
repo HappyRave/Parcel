@@ -48,7 +48,32 @@ const host = (
   network: string | null,
   color: number | null,
   share: number,
-): MockHost => ({ host: name, service, domain: null, country, city, lat, lon, asn, network, color, share });
+): MockHost => ({
+  host: name,
+  service,
+  domain: null,
+  country,
+  city,
+  lat,
+  lon,
+  asn,
+  network,
+  device: null,
+  maker: null,
+  port: null,
+  addrs: [],
+  color,
+  share,
+});
+
+/** A LAN device or (maker "This PC") a loopback peer. */
+const lan = (key: string, device: string | null, maker: string | null, port: string | null, addrs: string[], share: number): MockHost => ({
+  ...host(key, "Local network", null, null, null, null, null, null, null, share),
+  device,
+  maker,
+  port,
+  addrs,
+});
 
 /** Fake apps: a share of the download / upload, a palette colour, hosts. */
 const APPS = [
@@ -64,7 +89,7 @@ const APPS = [
       host("github.githubassets.com", "GitHub", "NL", "Amsterdam", 52.37, 4.9, 54113, "Fastly, Inc.", 9, 0.15),
       host("www.google.com", "Google", "BE", "Saint-Ghislain", 50.45, 3.82, 15169, "Google LLC", 6, 0.08),
       host("151.101.65.140", "Fastly", "US", "San Francisco", 37.77, -122.42, 54113, "Fastly, Inc.", 0, 0.04),
-      host("192.168.1.1", "Local network", null, null, null, null, null, null, null, 0.01),
+      lan("a0:36:bc:01:02:03", "Router", "TP-Link", "DNS", ["192.168.1.1"], 0.01),
     ],
   },
   {
@@ -73,7 +98,12 @@ const APPS = [
     color: 4,
     down: 0.18,
     up: 0.05,
-    hosts: [host("cache4-ams1.steamcontent.com", "Steam", "NL", "Amsterdam", 52.37, 4.9, 32590, "Valve Corporation", 4, 1)],
+    hosts: [
+      host("cache4-ams1.steamcontent.com", "Steam", "NL", "Amsterdam", 52.37, 4.9, 32590, "Valve Corporation", 4, 0.9),
+      lan("5c:aa:fd:01:02:03", "Living Room", "Sonos", "Steam Remote Play", ["192.168.1.19", "fe80::5eaa:fdff:fe01:203"], 0.05),
+      lan("3a:11:22:01:02:03", null, "private MAC", "mDNS", ["fe80::c28:46ff:fe43:6a09"], 0.02),
+      lan("loopback:steamwebhelper", "steamwebhelper", "This PC", "HTTP", ["127.0.0.1"], 0.03),
+    ],
   },
   {
     path: "C:\\Users\\me\\AppData\\Local\\AnthropicClaude\\claude.exe",

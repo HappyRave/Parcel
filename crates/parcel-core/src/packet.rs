@@ -8,6 +8,7 @@ use tls_parser::{
     TlsExtension, TlsMessage, TlsMessageHandshake, parse_tls_extensions, parse_tls_plaintext,
 };
 
+use crate::announce;
 use crate::event::{Dir, Event, Flow, Millis, NameSource, Proto};
 
 /// A ClientHello split over more TCP segments than this is given up on.
@@ -96,8 +97,14 @@ impl Decoder {
             bytes: wire_len,
         });
 
-        if proto == Proto::Udp && dir == Dir::In && sport == 53 {
-            dns_reply(at, payload, emit);
+        if proto == Proto::Udp && dir == Dir::In {
+            match sport {
+                53 => dns_reply(at, payload, emit),
+                announce::MDNS_PORT | announce::LLMNR_PORT | announce::NETBIOS_PORT => {
+                    announce::names(at, sport, payload, emit);
+                }
+                _ => {}
+            }
         }
         if proto == Proto::Tcp && dir == Dir::Out && dport == 443 && !payload.is_empty() {
             self.client_hello(at, flow, payload, emit);
@@ -359,6 +366,31 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[test]
+    fn mdns_answers_from_devices_name_them_and_our_own_do_not() {
+        let mut reply = DnsPacket::new_reply(0);
+        reply.answers.push(ResourceRecord::new(
+            Name::new_unchecked("nas.local"),
+            CLASS::IN,
+            120,
+            RData::A(A {
+                address: u32::from_be_bytes([192, 168, 1, 5]),
+            }),
+        ));
+        let bytes = reply.build_bytes_vec().unwrap();
+        let names = |src| {
+            decode_all(
+                &mut decoder(),
+                &[udp(src, [224, 0, 0, 251], 5353, 5353, &bytes)],
+            )
+            .into_iter()
+            .filter(|e| matches!(e, Event::DeviceName { .. }))
+            .count()
+        };
+        assert_eq!(names([192, 168, 1, 5]), 1);
+        assert_eq!(names(ME), 0);
     }
 
     #[test]

@@ -128,6 +128,21 @@ Instagram / WhatsApp / Meta "apart". Tests keep every domain a lowercase registe
 public suffix listed once, and every network name cleaned, listed once, under a brand that
 exists in `brands.json`.
 
+LAN devices (built 2026-12-01; the owner asked for all five sources and picked "A: name first",
+"Embed in repo", "Merge" and loopback "Include it"): LAN-side hosts and neighbour-table addresses
+(public IPv6 too) keep service "Local network" (Map / Flow grouping) and add `HostRate.device` /
+`maker` / `port` / `addrs`; the host tables read `device` over "maker · port · first address".
+`lan.rs` keys a device by MAC (so its IPv4, `fe80::` and EUI-64 addresses are one row), names it
+"Router" (default gateway), else its best name (mDNS instance > mDNS host > NetBIOS > PTR >
+LLMNR, serials and MAC-like names dropped by `announce::readable`), else "<maker> device".
+Names come from `announce.rs` (mDNS / LLMNR / NetBIOS replies sent by devices, Npcap only) and
+the service's `capture/lan.rs` (every 10 s: `GetIpNetTable2`, `GetIpForwardTable2`, and one
+`GetNameInfoW` reverse lookup per new IPv4 neighbour, redone hourly; that traffic is Parcel's).
+Makers: `oui.tsv` (IEEE MA-L, trimmed by `node scripts/oui.mjs`), `private MAC` for randomised
+ones. `lan::port_label` names well-known ports (remote, else local), the busiest labelled flow
+per row. Loopback: ETW's transfers count even with Npcap (which can't see them), stay out of
+the KPI totals, and name the app owning the other port (`maker` "This PC").
+
 GeoIP (`geo.rs`, `parcel-service/src/dbip.rs`): DB-IP City Lite + ASN Lite, memory-mapped, in
 the data folder (`PARCEL_DATA`, else `%ProgramData%\Parcel`) as `dbip-{city,asn}-lite-YYYY-MM.mmdb`.
 The service checks daily, downloads the current month (last month's if not published yet) from
@@ -186,6 +201,8 @@ stop it, wait until `Stopped`, `cargo build -p parcel-service`, start it.
 crates/parcel-core      portable logic: event.rs (the Event stream), capture.rs (CaptureSource),
                         engine.rs (byte rule, owners, names, per-app / per-host ticks, run loop),
                         packet.rs (Ethernet frame → Packet, DNS reply / TLS SNI → Hostname),
+                        announce.rs (mDNS / LLMNR / NetBIOS → DeviceName), lan.rs (LAN
+                        devices, port labels), oui.rs + oui.tsv (MAC → maker),
                         process.rs (App, the Processes trait), geo.rs (DB-IP lookup),
                         store.rs (SQLite history, Recorder),
                         naming.rs + brands.json + networks.json
@@ -202,7 +219,8 @@ crates/parcel-service   binary; main.rs parses console / install / uninstall / r
                         matches them by GUID), capture/etw.rs (session `Parcel-KernelNetwork`:
                         Kernel-Network, DNS-Client, Kernel-Process), ntpath.rs (device → drive
                         paths),
-                        capture/ports.rs (socket-table poll), process.rs (pid → exe path + name),
+                        capture/ports.rs (socket-table poll), capture/lan.rs (neighbours,
+                        gateways, reverse lookups), process.rs (pid → exe path + name),
                         dbip.rs (monthly DB-IP download, `GeoState`), favicon.rs (site icon
                         fetch + disk cache), npcap_fetch.rs (Npcap installer download + signature
                         check), counted.rs (download progress), history.rs (answers every

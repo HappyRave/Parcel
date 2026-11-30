@@ -41,7 +41,7 @@ fn kind(event_id: u16) -> Option<(Proto, Dir)> {
     }
 }
 
-/// Reads one send / receive event; `None` for loopback or an event missing a field.
+/// Reads one send / receive event; `None` for an event missing a field.
 fn transfer(record: &EventRecord, locator: &SchemaLocator) -> Option<Event> {
     let (proto, dir) = kind(record.event_id())?;
     let schema = locator.event_schema(record).ok()?;
@@ -53,9 +53,6 @@ fn transfer(record: &EventRecord, locator: &SchemaLocator) -> Option<Event> {
     let local: IpAddr = p.try_parse("saddr").ok()?;
     let rport: u16 = p.try_parse("dport").ok()?;
     let lport: u16 = p.try_parse("sport").ok()?;
-    if remote.is_loopback() {
-        return None;
-    }
     Some(Event::Transfer {
         at: now_millis(),
         pid,
