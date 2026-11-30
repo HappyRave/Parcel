@@ -1,19 +1,20 @@
 <script lang="ts">
-  import type { AppRow } from "$lib/api";
+  import { RANGES, type AppRow, type Range } from "$lib/api";
   import { bytes } from "$lib/format";
   import Tile from "./Tile.svelte";
 
   let {
     apps,
     selected,
+    range,
     onpick,
-  }: { apps: AppRow[]; selected: string | null; onpick: (path: string) => void } = $props();
+  }: { apps: AppRow[]; selected: string | null; range: Range; onpick: (path: string) => void } = $props();
 
   const max = $derived(Math.max(1, ...apps.map((a) => a.down + a.up)));
 </script>
 
 <div class="applist">
-  <div class="listhead"><span>apps</span><span class="spacer"></span><span>last 5 min</span></div>
+  <div class="listhead"><span>apps</span><span class="spacer"></span><span>{RANGES[range].last}</span></div>
   <div class="rows">
     {#each apps as a (a.path)}
       <button class="approw" class:on={a.path === selected} onclick={() => onpick(a.path)}>
@@ -26,7 +27,7 @@
         </span>
       </button>
     {:else}
-      <p class="empty mute">No traffic in the last 5 minutes.</p>
+      <p class="empty mute">No traffic in {RANGES[range].span}.</p>
     {/each}
   </div>
 </div>

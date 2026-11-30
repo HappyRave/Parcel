@@ -61,6 +61,25 @@ pub fn handler(
                 },
                 |days| Reply::Daily { days },
             ),
+        Request::Series { step, .. } if step == 0 || step % 60_000 != 0 => {
+            error(format!("bad series step {step} ms"))
+        }
+        Request::Series {
+            from,
+            to,
+            step,
+            hosts_of,
+        } => store
+            .lock()
+            .expect("history store lock")
+            .series(from, to, step, hosts_of.as_deref())
+            .map_or_else(
+                |e| {
+                    tracing::error!("series history query failed: {e}");
+                    error(e)
+                },
+                |bins| Reply::Series { bins },
+            ),
         Request::Status => status(),
         Request::UpdateGeo => {
             if wake_geo.send(()).is_err() {

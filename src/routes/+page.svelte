@@ -52,10 +52,10 @@
   {#if tab === "Live"}
     {#if live}
       <Kpis kpis={live.kpis} />
-      <LiveGraph graph={live.graph} />
+      <LiveGraph graph={live.graph} range={live.range} />
       <div class="lower">
-        <AppList apps={live.apps} selected={live.selected} onpick={(path) => selectApp(path)} />
-        <HostTable hosts={live.hosts} app={selectedName} packets={npcap} />
+        <AppList apps={live.apps} selected={live.selected} range={live.range} onpick={(path) => selectApp(path)} />
+        <HostTable hosts={live.hosts} app={selectedName} packets={npcap} range={live.range} />
       </div>
     {:else}
       <p class="todo">Waiting for the service…</p>

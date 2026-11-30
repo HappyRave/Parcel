@@ -6,6 +6,7 @@ import type {
   HistoryView,
   HostRow,
   LiveView,
+  Range,
   ServiceState,
   Settings,
   Status,
@@ -104,15 +105,27 @@ export function installMock() {
     return { d: Math.min(1, level * 0.6 + burst) * 5_000_000, u: (0.05 + rnd() * 0.12) * 900_000 };
   };
   const series = Array.from({ length: WINDOW }, next);
+  // Slot ms and count per range, as the Rust side bins them; longer ranges are fixed fakes.
+  const BINS: Record<Range, [number, number]> = {
+    "5m": [1000, WINDOW],
+    "1h": [60_000, 60],
+    "24h": [600_000, 144],
+    "30d": [14_400_000, 180],
+  };
+  let range: Range = "5m";
+  let long = series;
 
   const view = (): LiveView => {
-    const at = Math.floor(Date.now() / 1000) * 1000;
+    const [step, slots] = BINS[range];
+    const series = range === "5m" ? long : long.slice(0, slots);
+    const at = Math.floor(Date.now() / step) * step;
     const wobble = (k: number, i: number) => 1 + 0.35 * Math.sin(i / 9 + k * 2);
     const per = APPS.map((a, k) => ({
       down: series.map((s, i) => s.d * a.down * wobble(k, i)),
       up: series.map((s, i) => s.u * a.up * wobble(k, i)),
     }));
-    const sum = (v: number[]) => v.reduce((x, y) => x + y, 0);
+    // Bytes over the slots, from per-second rates.
+    const sum = (v: number[]) => v.reduce((x, y) => x + y, 0) * (step / 1000);
     const rows = APPS.map((a, k) => ({
       path: a.path,
       name: a.name,
@@ -137,8 +150,9 @@ export function installMock() {
       packets: Math.round((sum(per[k].down) * share) / 1300),
       spark: per[k].down.slice(-60).map((v, i) => Math.round(v * share * wobble(3, i * 3))),
     }));
-    const last = series[WINDOW - 1];
+    const last = series[series.length - 1];
     return {
+      range,
       kpis: {
         down: Math.round(last.d),
         up: Math.round(last.u),
@@ -149,7 +163,8 @@ export function installMock() {
         hostsNow: 42,
       },
       graph: {
-        start: at - (WINDOW - 1) * 1000,
+        start: at - (slots - 1) * step,
+        step,
         downMax: Math.max(...series.map((s) => s.d)),
         upMax: Math.max(...series.map((s) => s.u)),
         down: series.map((s) => s.d),
@@ -176,6 +191,11 @@ export function installMock() {
     },
     select_app: ({ path }) => {
       selected = path;
+      void emit("live", view());
+    },
+    set_range: ({ range: r }) => {
+      range = r;
+      long = r === "5m" ? series : Array.from({ length: BINS[r][1] }, next);
       void emit("live", view());
     },
     status: () => ({ ...status }),

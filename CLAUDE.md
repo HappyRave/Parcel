@@ -15,8 +15,17 @@ SQLite. The app's Live tab is the R3 home mock: custom title bar (tabs, npcap / 
 pills, own window buttons), KPI row, the mirrored by-app graph over 5 minutes (H3 scales, by app
 | 2 colours, hover tooltip), apps over 5 minutes and the picked app's hosts (letter tiles,
 stamps, network, packets, 60 s sparkline). The S1 settings sheet and History Y1 work. Not
-built: graph ranges 1h / 24h / 30d, favicons and app icons, Map, Flow, tray flyout, first run,
-the installer. Update this file as pieces land.
+built: favicons and app icons, Map, Flow, tray flyout, first run, the installer. Update this
+file as pieces land.
+
+Live ranges (built 2026-11-30): the graph's 5m / 1h / 24h / 30d (`set_range`, `live::Range`).
+Past 5m the whole tab but the KPIs follows the range (the owner picked "Graph + apps + hosts"),
+in bins of 1 m / 10 m / 4 h (the owner picked "1m / 10m / 4h"), each drawn as its average
+B/s, the open bin over the seconds it has run. `Request::Series { from, to, step, hosts_of }`
+→ `Store::series` (minute table, hour table for whole-hour steps) gives per-app bins, hosts
+only for the listed app; live ticks after the last recorded minute are added on top. The app
+refetches 2 s past each minute (with "today"), on a range change and on an app pick. Host
+sparklines span the range in 60 cells.
 
 History (Y1, built 2026-11-30): `Request::Daily { from, to }` (local day keys) → `Store::daily`,
 per-app totals per day from the `day` table. `src-tauri/src/history.rs` builds the `HistoryView`
@@ -153,7 +162,7 @@ crates/parcel-service   binary; main.rs parses console / install / uninstall / r
                         build tools) and delay-loads wpcap.dll
 src-tauri               keeps one pipe Connection, live.rs builds the Live view, history.rs the
                         History bars, settings.rs the saved settings; emits `live`, `service`,
-                        `settings`; commands `service_state`, `history`, `usage`, `select_app`, `status`, `update_geo`,
+                        `settings`; commands `service_state`, `history`, `usage`, `select_app`, `set_range`, `status`, `update_geo`,
                         `clear_history`, `get_settings`, `set_settings`;
                         window decorations off (custom title bar)
 src/                    lib/api.ts wraps invoke/listen; lib/dev/mock.ts (fake backend);

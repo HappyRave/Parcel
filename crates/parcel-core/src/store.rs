@@ -303,6 +303,114 @@ impl Store {
         }
         Ok(days)
     }
+
+    /// Per-app totals in `step_ms`-long bins (aligned to the epoch) from `from_ms` to `to_ms`,
+    /// read from the hour table when `step_ms` is whole hours, else the minute table. Only the
+    /// app at `hosts_of` gets its hosts. Bins with traffic only, oldest first, `at` = bin start.
+    ///
+    /// # Errors
+    /// On any SQLite failure.
+    pub fn series(
+        &self,
+        from_ms: u64,
+        to_ms: u64,
+        step_ms: u64,
+        hosts_of: Option<&str>,
+    ) -> rusqlite::Result<Vec<Tick>> {
+        let (table, unit) = if step_ms.is_multiple_of(HOUR_MS) {
+            ("hour", HOUR_MS)
+        } else {
+            ("minute", MINUTE_MS)
+        };
+        let keys = [
+            key(from_ms, unit),
+            key(to_ms, unit),
+            int(unit),
+            int(step_ms),
+        ];
+        // Both queries see the same snapshot, whatever the recorder writes meanwhile.
+        let tx = self.db.unchecked_transaction()?;
+        let mut stmt = tx.prepare_cached(&format!(
+            "SELECT (t.t * ?3 / ?4) * ?4 AS b, a.path, a.name,
+                    SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
+             FROM {table} t JOIN apps a ON a.id = t.app
+             WHERE t.t BETWEEN ?1 AND ?2
+             GROUP BY b, t.app
+             ORDER BY b"
+        ))?;
+        let rows = stmt.query_map(keys, |r| {
+            let n = |i| r.get::<_, i64>(i).map(i64::unsigned_abs);
+            let app = AppRate {
+                path: r.get(1)?,
+                name: r.get(2)?,
+                down: n(3)?,
+                up: n(4)?,
+                packets_down: n(5)?,
+                packets_up: n(6)?,
+                hosts: Vec::new(),
+            };
+            Ok((n(0)?, app))
+        })?;
+        let mut bins: Vec<Tick> = Vec::new();
+        for row in rows {
+            let (at, app) = row?;
+            let bin = match bins.last_mut() {
+                Some(b) if b.at == at => b,
+                _ => {
+                    bins.push(Tick {
+                        at,
+                        ..Tick::default()
+                    });
+                    bins.last_mut().expect("just pushed")
+                }
+            };
+            bin.down += app.down;
+            bin.up += app.up;
+            bin.apps.push(app);
+        }
+        drop(stmt);
+        let Some(path) = hosts_of else {
+            return Ok(bins);
+        };
+        let mut stmt = tx.prepare_cached(&format!(
+            "SELECT (t.t * ?3 / ?4) * ?4 AS b, h.host, h.service, h.domain, h.country, h.city,
+                    h.asn, h.network, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
+             FROM {table} t JOIN apps a ON a.id = t.app JOIN hosts h ON h.id = t.host
+             WHERE t.t BETWEEN ?1 AND ?2 AND a.path = ?5
+             GROUP BY b, t.host"
+        ))?;
+        let [from, to, unit, step] = keys;
+        let rows = stmt.query_map(params![from, to, unit, step, path], |r| {
+            let n = |i| r.get::<_, i64>(i).map(i64::unsigned_abs);
+            let host = HostRate {
+                host: r.get(1)?,
+                service: r.get(2)?,
+                domain: r.get(3)?,
+                country: r.get(4)?,
+                city: r.get(5)?,
+                asn: r.get(6)?,
+                network: r.get(7)?,
+                down: n(8)?,
+                up: n(9)?,
+                packets_down: n(10)?,
+                packets_up: n(11)?,
+            };
+            Ok((n(0)?, host))
+        })?;
+        for row in rows {
+            let (at, host) = row?;
+            let app = bins
+                .iter_mut()
+                .find(|b| b.at == at)
+                .and_then(|b| b.apps.iter_mut().find(|a| a.path == path));
+            app.expect("one snapshot: every host row has its app row")
+                .hosts
+                .push(host);
+        }
+        drop(stmt);
+        tx.commit()?;
+        Ok(bins)
+    }
 }
 
 /// Folds per-second ticks into the current minute and writes each minute when it ends.
@@ -535,6 +643,62 @@ mod tests {
         let much_later = T0 + 40 * DAY_MS;
         s.prune(much_later).unwrap();
         assert_eq!(s.usage(0, much_later, much_later, 0).unwrap()[0].down, 100);
+    }
+
+    #[test]
+    fn series_bins_minutes_with_hosts_for_one_app() {
+        let mut s = Store::open_in_memory().unwrap();
+        // T0 is on a 10-minute boundary; minutes 0 and 9 share a bin, 10 starts the next.
+        s.add(
+            T0,
+            0,
+            &[
+                app("a", vec![host("x.com", 100, 10), host("y.com", 5, 0)]),
+                app("b", vec![host("x.com", 7, 1)]),
+            ],
+        )
+        .unwrap();
+        s.add(
+            T0 + 9 * MINUTE_MS,
+            0,
+            &[app("a", vec![host("x.com", 1, 0)])],
+        )
+        .unwrap();
+        s.add(
+            T0 + 10 * MINUTE_MS,
+            0,
+            &[app("b", vec![host("z.com", 3, 0)])],
+        )
+        .unwrap();
+        let step = 10 * MINUTE_MS;
+        let bins = s.series(T0, T0 + HOUR_MS, step, Some("a")).unwrap();
+        let at: Vec<u64> = bins.iter().map(|b| b.at).collect();
+        assert_eq!(at, [T0, T0 + step]);
+        assert_eq!((bins[0].down, bins[0].up), (113, 11));
+        let mut first = bins[0].apps.clone();
+        first.sort_by(|x, y| x.path.cmp(&y.path));
+        let a = summary(&first[..1]);
+        assert_eq!(a[0].1, 106);
+        let mut hosts = a[0].2.clone();
+        hosts.sort();
+        assert_eq!(hosts, [("x.com".into(), 101, 10), ("y.com".into(), 5, 0)]);
+        assert!(first[1].hosts.is_empty(), "only the asked app gets hosts");
+        assert_eq!(summary(&bins[1].apps), [("B".into(), 3, vec![])]);
+    }
+
+    #[test]
+    fn series_reads_hours_for_whole_hour_steps() {
+        let mut s = Store::open_in_memory().unwrap();
+        s.add(T0, 0, &[app("a", vec![host("x.com", 100, 0)])])
+            .unwrap();
+        let later = T0 + 2 * DAY_MS;
+        s.prune(later).unwrap();
+        let bins = s
+            .series(later - 30 * DAY_MS, later, 4 * HOUR_MS, None)
+            .unwrap();
+        assert_eq!(bins.len(), 1);
+        assert_eq!(bins[0].at, T0 / (4 * HOUR_MS) * 4 * HOUR_MS);
+        assert_eq!(bins[0].down, 100);
     }
 
     #[test]

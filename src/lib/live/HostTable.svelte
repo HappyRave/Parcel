@@ -1,11 +1,16 @@
 <script lang="ts">
-  import type { HostRow } from "$lib/api";
+  import { RANGES, type HostRow, type Range } from "$lib/api";
   import { bytes, count } from "$lib/format";
   import Tile from "./Tile.svelte";
 
-  let { hosts, app, packets }: { hosts: HostRow[]; app: string; packets: boolean } = $props();
+  let {
+    hosts,
+    app,
+    packets,
+    range,
+  }: { hosts: HostRow[]; app: string; packets: boolean; range: Range } = $props();
 
-  /** A 64 × 16 sparkline of the last 60 seconds. */
+  /** A 64 × 16 sparkline: the last 60 seconds, or the whole range. */
   function spark(values: number[]): string {
     const max = Math.max(1, ...values);
     return values
@@ -20,7 +25,7 @@
   </div>
   <div class="hrow head">
     <span></span><span>service · host</span><span>location</span><span>network</span>
-    <span class="r">packets</span><span class="r">↓</span><span class="r">↑</span><span>60 s</span>
+    <span class="r">packets</span><span class="r">↓</span><span class="r">↑</span><span>{RANGES[range].spark}</span>
   </div>
   <div class="rows">
     {#each hosts as h (h.host)}
@@ -44,7 +49,7 @@
         </svg>
       </div>
     {:else}
-      <p class="empty mute">Nothing in the last 5 minutes.</p>
+      <p class="empty mute">Nothing in {RANGES[range].span}.</p>
     {/each}
   </div>
 </div>

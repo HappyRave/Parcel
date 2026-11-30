@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { paint, type Graph } from "$lib/api";
-  import { clock, rate } from "$lib/format";
+  import { paint, RANGES, setRange, type Graph, type Range } from "$lib/api";
+  import { clock, dayLabel, rate } from "$lib/format";
   import { change, settings } from "$lib/settings.svelte";
 
-  let { graph }: { graph: Graph } = $props();
+  let { graph, range }: { graph: Graph; range: Range } = $props();
 
   // R2 / R3 H3: download above the line; upload below on its own, shorter, paler scale.
   const H = 220;
@@ -11,7 +11,18 @@
   const FOOT = 18;
   const D_EXT = MID - 22;
   const U_EXT = H - MID - FOOT;
-  const TICKS = ["-5:00", "-4:00", "-3:00", "-2:00", "-1:00", "now"];
+
+  const ticks = $derived(RANGES[range].ticks);
+  /** A slot's time: the clock, with the day at 30d. */
+  const when = (ms: number) => {
+    const at = new Date(ms);
+    const time = clock(ms);
+    if (range !== "30d") {
+      return time;
+    }
+    const day = Math.floor((ms / 1000 - at.getTimezoneOffset() * 60) / 86_400);
+    return `${dayLabel(day)} ${time.slice(0, 5)}`;
+  };
 
   const mode = $derived(settings.graph);
   let width = $state(0);
@@ -70,9 +81,8 @@
     <button class:on={mode === "apps"} onclick={() => change({ graph: "apps" })}>by app</button>
     <button class:on={mode === "two"} onclick={() => change({ graph: "two" })}>2 colours</button>
     <span class="gap"></span>
-    <button class="on">5m</button>
-    {#each ["1h", "24h", "30d"] as r (r)}
-      <button disabled title="Not built yet">{r}</button>
+    {#each Object.keys(RANGES) as Range[] as r (r)}
+      <button class:on={range === r} onclick={() => setRange(r)}>{r}</button>
     {/each}
   </div>
   {#if width > 0}
@@ -80,7 +90,7 @@
       {width}
       height={H}
       role="img"
-      aria-label="Traffic over the last 5 minutes"
+      aria-label="Traffic over {RANGES[range].span}"
       onmousemove={move}
       onmouseleave={() => (hover = null)}
     >
@@ -101,8 +111,8 @@
       <line x1="0" x2={width} y1={MID} y2={MID} class="axis" />
       <text x="6" y={MID - D_EXT + 10} class="lbl">▲ {rate(graph.downMax)}</text>
       <text x="6" y={MID + U_EXT - 2} class="lbl">▼ {rate(graph.upMax)}</text>
-      {#each TICKS as t, i (t)}
-        <text x={(i / (TICKS.length - 1)) * (width - 40) + 6} y={H - 5} class="tick">{t}</text>
+      {#each ticks as t, i (t)}
+        <text x={(i / (ticks.length - 1)) * (width - 40) + 6} y={H - 5} class="tick">{t}</text>
       {/each}
       {#if hover !== null}
         <line x1={x(hover)} x2={x(hover)} y1="24" y2={H - FOOT} class="cursor" />
@@ -112,7 +122,7 @@
   {#if hover !== null}
     <div class="tip" style:left="{tipX}px">
       <div class="when num">
-        {clock(graph.start + hover * 1000)} · ↓ {rate(graph.down[hover])} · ↑ {rate(graph.up[hover])}
+        {when(graph.start + hover * graph.step)} · ↓ {rate(graph.down[hover])} · ↑ {rate(graph.up[hover])}
       </div>
       {#if mode === "apps"}
         {#each graph.bands as b (b.name)}

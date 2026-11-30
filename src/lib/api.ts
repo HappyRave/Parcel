@@ -35,11 +35,23 @@ export interface HostRate {
   packetsUp: number;
 }
 
+/** What the Live tab spans: 5 minutes of live seconds, or longer from history. */
+export type Range = "5m" | "1h" | "24h" | "30d";
+
+/** Words and axis labels per range. */
+export const RANGES: Record<Range, { last: string; span: string; spark: string; ticks: string[] }> = {
+  "5m": { last: "last 5 min", span: "the last 5 minutes", spark: "60 s", ticks: ["-5:00", "-4:00", "-3:00", "-2:00", "-1:00", "now"] },
+  "1h": { last: "last hour", span: "the last hour", spark: "1 h", ticks: ["-60m", "-45m", "-30m", "-15m", "now"] },
+  "24h": { last: "last 24 h", span: "the last 24 hours", spark: "24 h", ticks: ["-24h", "-18h", "-12h", "-6h", "now"] },
+  "30d": { last: "last 30 days", span: "the last 30 days", spark: "30 d", ticks: ["-30d", "-24d", "-18d", "-12d", "-6d", "now"] },
+};
+
 /** Everything the Live tab draws, sent by the Rust side every second. */
 export interface LiveView {
+  range: Range;
   kpis: Kpis;
   graph: Graph;
-  /** Busiest first, over the last 5 minutes. */
+  /** Busiest first, over the range. */
   apps: AppRow[];
   /** The app whose hosts are listed. */
   selected: string | null;
@@ -58,10 +70,13 @@ export interface Kpis {
 }
 
 export interface Graph {
-  /** Time of the first one-second slot, ms since the epoch. */
+  /** Time of the first slot, ms since the epoch. */
   start: number;
+  /** Slot length in ms. */
+  step: number;
   downMax: number;
   upMax: number;
+  /** Bytes per second, averaged over each slot. */
   down: number[];
   up: number[];
   /** Stacked from the axis outwards: the top apps, then "other". */
@@ -114,7 +129,7 @@ export interface HostRow {
   packets: number;
   down: number;
   up: number;
-  /** Bytes per second over the last 60 s. */
+  /** Bytes in 60 cells: the last 60 s at 5m, else the whole range. */
   spark: number[];
 }
 
@@ -154,6 +169,7 @@ export interface Commands {
   history: (args: { days: number | null }) => HistoryView;
   usage: (args: { from: number; to: number }) => AppRate[];
   select_app: (args: { path: string | null }) => void;
+  set_range: (args: { range: Range }) => void;
   status: () => Status;
   update_geo: () => Status;
   clear_history: () => Status;
@@ -176,6 +192,9 @@ export const usage = (from: number, to: number) => invoke<AppRate[]>("usage", { 
 
 /** Picks the app whose hosts the Live tab lists; null follows the busiest. */
 export const selectApp = (path: string | null) => invoke<void>("select_app", { path });
+
+/** Switches what the Live tab spans; the next `live` view follows. */
+export const setRange = (range: Range) => invoke<void>("set_range", { range });
 
 /** DB-IP month and history size. */
 export const status = () => invoke<Status>("status");

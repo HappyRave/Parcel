@@ -1,10 +1,39 @@
 use std::collections::{HashMap, VecDeque};
 
 use parcel_ipc::messages::{AppRate, Tick};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Seconds in the Live window (graph, app and host totals).
 pub const WINDOW: usize = 300;
+const MINUTE_MS: u64 = 60_000;
+
+/// What the Live tab spans: the last 5 minutes from live ticks, or a longer range from history
+/// with live ticks after its last recorded minute.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Range {
+    #[default]
+    #[serde(rename = "5m")]
+    Minutes5,
+    #[serde(rename = "1h")]
+    Hour,
+    #[serde(rename = "24h")]
+    Day,
+    #[serde(rename = "30d")]
+    Month,
+}
+
+impl Range {
+    /// Bin length in ms and bin count (decided 2026-11-30: 1 m / 10 m / 4 h past 5 minutes).
+    #[must_use]
+    pub fn bins(self) -> (u64, usize) {
+        match self {
+            Self::Minutes5 => (1000, WINDOW),
+            Self::Hour => (MINUTE_MS, 60),
+            Self::Day => (10 * MINUTE_MS, 144),
+            Self::Month => (240 * MINUTE_MS, 180),
+        }
+    }
+}
 /// Apps with their own band in the graph; the rest fold into "other" (decided 2026-11-23).
 const BANDS: usize = 4;
 /// Seconds in a host's sparkline.
@@ -16,6 +45,7 @@ const PALETTE: u64 = 10;
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveView {
+    pub range: Range,
     pub kpis: Kpis,
     pub graph: Graph,
     /// Busiest first, over the window.
@@ -43,12 +73,14 @@ pub struct Kpis {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Graph {
-    /// Time of the first slot (ms since the epoch); slots are one second apart.
+    /// Time of the first slot (ms since the epoch).
     pub start: u64,
-    /// Highest second in the window, for the ▲ / ▼ scales.
+    /// Slot length in ms.
+    pub step: u64,
+    /// Highest slot in the window, for the ▲ / ▼ scales.
     pub down_max: u64,
     pub up_max: u64,
-    /// Per-second totals, for the 2-colour graph.
+    /// Bytes per second, averaged over each slot; totals for the 2-colour graph.
     pub down: Vec<u64>,
     pub up: Vec<u64>,
     /// Stacked from the axis outwards: the top apps, then "other".
@@ -92,7 +124,7 @@ pub struct HostRow {
     pub packets: u64,
     pub down: u64,
     pub up: u64,
-    /// Bytes per second, both ways, over the last `SPARK` seconds.
+    /// Bytes both ways in `SPARK` cells: the last 60 seconds, else the whole range.
     pub spark: Vec<u64>,
 }
 
@@ -166,6 +198,11 @@ pub struct Live {
     /// Today's totals from history, complete up to `today_as_of`.
     today: (u64, u64),
     today_as_of: u64,
+    range: Range,
+    /// The range's bins from history, complete up to `history_as_of`; hosts only for the app
+    /// asked for.
+    history: Vec<Tick>,
+    history_as_of: u64,
 }
 
 impl Live {
@@ -175,6 +212,29 @@ impl Live {
         self.npcap = npcap;
         self.today = (0, 0);
         self.today_as_of = 0;
+        self.history.clear();
+        self.history_as_of = 0;
+    }
+
+    #[must_use]
+    pub fn range(&self) -> Range {
+        self.range
+    }
+
+    /// Switches range; its history arrives through `set_history`.
+    pub fn set_range(&mut self, range: Range) {
+        self.range = range;
+        self.history.clear();
+        self.history_as_of = 0;
+    }
+
+    /// History bins for `range`, complete up to `as_of`; dropped when the range has changed since.
+    pub fn set_history(&mut self, range: Range, bins: Vec<Tick>, as_of: u64) {
+        if range != self.range {
+            return;
+        }
+        self.history = bins;
+        self.history_as_of = as_of;
     }
 
     /// Adds a tick; one already seen (same or older `at`) is skipped.
@@ -201,14 +261,56 @@ impl Live {
     #[must_use]
     pub fn view(&self) -> LiveView {
         let Some(last) = self.ticks.back() else {
-            return LiveView::default();
+            return LiveView {
+                range: self.range,
+                ..LiveView::default()
+            };
         };
-        let start = last.at.saturating_sub((WINDOW as u64 - 1) * 1000);
-        let slot = |at: u64| usize::try_from((at - start) / 1000).ok();
+        let (step, slots) = self.range.bins();
+        let span = (slots as u64 - 1) * step;
+        let slot = |at: u64, start: u64| {
+            at.checked_sub(start)
+                .and_then(|d| usize::try_from(d / step).ok())
+                .filter(|&i| i < slots)
+        };
+        let mut items: Vec<(usize, &Tick)> = Vec::new();
+        let start = if self.range == Range::Minutes5 {
+            let start = last.at.saturating_sub(span);
+            items.extend(
+                self.ticks
+                    .iter()
+                    .filter_map(|t| Some((slot(t.at, start)?, t))),
+            );
+            start
+        } else {
+            // A tick stamped at a bin's start covers the second before it (like the recorder).
+            let bin = |at: u64| at.saturating_sub(1) / step * step;
+            let start = bin(last.at).saturating_sub(span);
+            items.extend(
+                self.history
+                    .iter()
+                    .filter_map(|b| Some((slot(b.at, start)?, b))),
+            );
+            items.extend(
+                self.ticks
+                    .iter()
+                    .filter(|t| t.at > self.history_as_of)
+                    .filter_map(|t| Some((slot(bin(t.at), start)?, t))),
+            );
+            start
+        };
+        // Seconds each slot covers, for rates; the newest bin only as far as it has run.
+        let mut secs = vec![step / 1000; slots];
+        let last_start = start + span;
+        secs[slots - 1] = last
+            .at
+            .saturating_sub(last_start)
+            .div_ceil(1000)
+            .clamp(1, step / 1000);
 
         // Window totals per app, keeping each app's latest name.
         let mut totals: HashMap<&str, (&str, u64, u64)> = HashMap::new();
-        for t in &self.ticks {
+        for (_, t) in &items {
             for a in &t.apps {
                 let e = totals.entry(&a.path).or_insert((&a.name, 0, 0));
                 e.0 = &a.name;
@@ -237,18 +339,26 @@ impl Live {
 
         let top = banded(&apps);
         spread_colors(&mut apps, &top);
-        let graph = self.graph(start, &apps, &top, slot);
+        let graph = graph(start, step, &secs, &apps, &top, &items);
         let selected = self
             .selected
             .as_ref()
             .filter(|p| apps.iter().any(|a| &a.path == *p))
             .or_else(|| apps.first().map(|a| &a.path))
             .cloned();
+        let cell = |i: usize| {
+            if self.range == Range::Minutes5 {
+                i.checked_sub(slots - SPARK)
+            } else {
+                Some(i * SPARK / slots)
+            }
+        };
         let hosts = selected
             .as_deref()
-            .map(|path| self.hosts(path, last.at))
+            .map(|path| hosts(path, &items, cell))
             .unwrap_or_default();
         LiveView {
+            range: self.range,
             kpis: self.kpis(last),
             graph,
             apps,
@@ -285,112 +395,123 @@ impl Live {
             hosts_now: hosts.len(),
         }
     }
+}
 
-    fn graph(
-        &self,
-        start: u64,
-        apps: &[AppRow],
-        top: &[usize],
-        slot: impl Fn(u64) -> Option<usize>,
-    ) -> Graph {
-        let top: Vec<&AppRow> = top.iter().map(|&k| &apps[k]).collect();
-        let mut bands: Vec<Band> = top
-            .iter()
-            .map(|a| Band {
-                name: a.name.clone(),
-                color: a.color,
-                down: vec![0; WINDOW],
-                up: vec![0; WINDOW],
-            })
-            .collect();
-        let mut other = Band {
-            name: "other".to_owned(),
-            color: None,
-            down: vec![0; WINDOW],
-            up: vec![0; WINDOW],
-        };
-        let (mut down, mut up) = (vec![0; WINDOW], vec![0; WINDOW]);
-        for t in &self.ticks {
-            let Some(i) = slot(t.at).filter(|&i| i < WINDOW) else {
-                continue;
+/// The graph over `items` (slot, tick or history bin), as bytes per second: each slot's bytes
+/// over the seconds `secs` it covers.
+fn graph(
+    start: u64,
+    step: u64,
+    secs: &[u64],
+    apps: &[AppRow],
+    top: &[usize],
+    items: &[(usize, &Tick)],
+) -> Graph {
+    let slots = secs.len();
+    let top: Vec<&AppRow> = top.iter().map(|&k| &apps[k]).collect();
+    let mut bands: Vec<Band> = top
+        .iter()
+        .map(|a| Band {
+            name: a.name.clone(),
+            color: a.color,
+            down: vec![0; slots],
+            up: vec![0; slots],
+        })
+        .collect();
+    let mut other = Band {
+        name: "other".to_owned(),
+        color: None,
+        down: vec![0; slots],
+        up: vec![0; slots],
+    };
+    let (mut down, mut up) = (vec![0; slots], vec![0; slots]);
+    for &(i, t) in items {
+        down[i] += t.down;
+        up[i] += t.up;
+        for a in &t.apps {
+            let band = match top.iter().position(|b| b.path == a.path) {
+                Some(k) => &mut bands[k],
+                None => &mut other,
             };
-            down[i] = t.down;
-            up[i] = t.up;
-            for a in &t.apps {
-                let band = match top.iter().position(|b| b.path == a.path) {
-                    Some(k) => &mut bands[k],
-                    None => &mut other,
-                };
-                band.down[i] += a.down;
-                band.up[i] += a.up;
-            }
-        }
-        if other.down.iter().chain(&other.up).any(|&v| v > 0) {
-            bands.push(other);
-        }
-        let stacked = |pick: fn(&Band) -> &Vec<u64>, i: usize| -> u64 {
-            bands.iter().map(|b| pick(b)[i]).sum()
-        };
-        let down_max = (0..WINDOW)
-            .map(|i| down[i].max(stacked(|b| &b.down, i)))
-            .max()
-            .unwrap_or(0);
-        let up_max = (0..WINDOW)
-            .map(|i| up[i].max(stacked(|b| &b.up, i)))
-            .max()
-            .unwrap_or(0);
-        Graph {
-            start,
-            down_max,
-            up_max,
-            down,
-            up,
-            bands,
+            band.down[i] += a.down;
+            band.up[i] += a.up;
         }
     }
+    if other.down.iter().chain(&other.up).any(|&v| v > 0) {
+        bands.push(other);
+    }
+    for series in bands
+        .iter_mut()
+        .flat_map(|b| [&mut b.down, &mut b.up])
+        .chain([&mut down, &mut up])
+    {
+        for (v, s) in series.iter_mut().zip(secs) {
+            *v /= s;
+        }
+    }
+    let stacked =
+        |pick: fn(&Band) -> &Vec<u64>, i: usize| -> u64 { bands.iter().map(|b| pick(b)[i]).sum() };
+    let down_max = (0..slots)
+        .map(|i| down[i].max(stacked(|b| &b.down, i)))
+        .max()
+        .unwrap_or(0);
+    let up_max = (0..slots)
+        .map(|i| up[i].max(stacked(|b| &b.up, i)))
+        .max()
+        .unwrap_or(0);
+    Graph {
+        start,
+        step,
+        down_max,
+        up_max,
+        down,
+        up,
+        bands,
+    }
+}
 
-    fn hosts(&self, path: &str, last_at: u64) -> Vec<HostRow> {
-        let spark_start = last_at.saturating_sub((SPARK as u64 - 1) * 1000);
-        let mut rows: HashMap<&str, HostRow> = HashMap::new();
-        for t in &self.ticks {
-            let Some(app) = t.apps.iter().find(|a: &&AppRate| a.path == path) else {
-                continue;
-            };
-            for h in &app.hosts {
-                let row = rows.entry(&h.host).or_insert_with(|| HostRow {
-                    host: h.host.clone(),
-                    spark: vec![0; SPARK],
-                    ..HostRow::default()
-                });
-                // Newer ticks carry newer names and places.
-                row.service.clone_from(&h.service);
-                row.domain.clone_from(&h.domain);
-                row.country.clone_from(&h.country);
-                row.city.clone_from(&h.city);
-                row.asn = h.asn;
-                row.network.clone_from(&h.network);
-                // An unnamed address gets the grey "?" tile.
-                row.color = h.service.as_deref().and_then(color_of);
-                row.packets += h.packets_down + h.packets_up;
-                row.down += h.down;
-                row.up += h.up;
-                if t.at >= spark_start {
-                    let i = usize::try_from((t.at - spark_start) / 1000).unwrap_or(SPARK);
-                    if let Some(v) = row.spark.get_mut(i) {
-                        *v += h.down + h.up;
-                    }
-                }
+/// The hosts of the app at `path` over `items`, with sparkline cells from `cell(slot)`.
+fn hosts(
+    path: &str,
+    items: &[(usize, &Tick)],
+    cell: impl Fn(usize) -> Option<usize>,
+) -> Vec<HostRow> {
+    let mut rows: HashMap<&str, HostRow> = HashMap::new();
+    for &(i, t) in items {
+        let Some(app) = t.apps.iter().find(|a: &&AppRate| a.path == path) else {
+            continue;
+        };
+        for h in &app.hosts {
+            let row = rows.entry(&h.host).or_insert_with(|| HostRow {
+                host: h.host.clone(),
+                spark: vec![0; SPARK],
+                ..HostRow::default()
+            });
+            // Newer ticks carry newer names and places.
+            row.service.clone_from(&h.service);
+            row.domain.clone_from(&h.domain);
+            row.country.clone_from(&h.country);
+            row.city.clone_from(&h.city);
+            row.asn = h.asn;
+            row.network.clone_from(&h.network);
+            // An unnamed address gets the grey "?" tile.
+            row.color = h.service.as_deref().and_then(color_of);
+            row.packets += h.packets_down + h.packets_up;
+            row.down += h.down;
+            row.up += h.up;
+            if let Some(v) = cell(i).and_then(|c| row.spark.get_mut(c)) {
+                *v += h.down + h.up;
             }
         }
-        let mut rows: Vec<HostRow> = rows.into_values().collect();
-        rows.sort_by(|a, b| {
-            b.down
-                .cmp(&a.down)
-                .then(b.up.cmp(&a.up))
-                .then(a.host.cmp(&b.host))
-        });
-        rows
     }
+    let mut rows: Vec<HostRow> = rows.into_values().collect();
+    rows.sort_by(|a, b| {
+        b.down
+            .cmp(&a.down)
+            .then(b.up.cmp(&a.up))
+            .then(a.host.cmp(&b.host))
+    });
+    rows
 }
 
 #[cfg(test)]
@@ -621,6 +742,64 @@ mod tests {
         .graph;
         let tail: Vec<u64> = g.bands[0].down[WINDOW - 4..].to_vec();
         assert_eq!(tail, [10, 0, 0, 30]);
+    }
+
+    #[test]
+    fn a_range_joins_history_bins_and_live_seconds_as_rates() {
+        // T is on a minute boundary; the last live tick ends 30 s into the minute after it.
+        let as_of = T;
+        let mut l = live(vec![
+            tick(T, vec![app(r"C:\a.exe", vec![host("x", 999)])]),
+            tick(T + 10_000, vec![app(r"C:\a.exe", vec![host("x", 300)])]),
+            tick(T + 30_000, vec![app(r"C:\b.exe", vec![host("y", 600)])]),
+        ]);
+        l.set_range(Range::Hour);
+        let bin = tick(T - MINUTE_MS, vec![app(r"C:\a.exe", vec![host("x", 6000)])]);
+        l.set_history(Range::Hour, vec![bin], as_of);
+        let v = l.view();
+        assert_eq!(v.range, Range::Hour);
+        let g = &v.graph;
+        assert_eq!((g.step, g.down.len()), (MINUTE_MS, 60));
+        assert_eq!(g.start, T - 59 * MINUTE_MS);
+        // The tick at T belongs to history's minute, not the live one.
+        assert_eq!(g.down[58], 6000 / 60);
+        assert_eq!(
+            g.down[59],
+            (300 + 600) / 30,
+            "the open minute over its 30 s"
+        );
+        let apps: Vec<_> = v.apps.iter().map(|a| (a.exe.as_str(), a.down)).collect();
+        assert_eq!(apps, [("a.exe", 6300), ("b.exe", 600)]);
+        let x = &v.hosts[0];
+        assert_eq!((x.host.as_str(), x.down), ("x", 6300));
+        assert_eq!(x.spark[58..], [6600, 330]);
+    }
+
+    #[test]
+    fn history_for_an_old_range_is_dropped() {
+        let mut l = live(vec![tick(T, vec![])]);
+        l.set_range(Range::Day);
+        l.set_history(
+            Range::Hour,
+            vec![tick(T - MINUTE_MS, vec![app(r"C:\a.exe", vec![])])],
+            T,
+        );
+        assert!(l.history.is_empty());
+        l.set_range(Range::Minutes5);
+        assert_eq!(l.view().graph.step, 1000);
+    }
+
+    #[test]
+    fn long_range_sparklines_span_the_range() {
+        let mut l = live(vec![tick(T, vec![])]);
+        l.set_range(Range::Month);
+        let (step, slots) = Range::Month.bins();
+        let start = (T - 1) / step * step - (slots as u64 - 1) * step;
+        let first = tick(start, vec![app(r"C:\a.exe", vec![host("x", 144_000)])]);
+        l.set_history(Range::Month, vec![first], T);
+        let v = l.view();
+        assert_eq!(v.hosts[0].spark[0], 144_000 + 14_400);
+        assert_eq!(v.graph.down[0], 10, "4 h of bytes as a rate");
     }
 
     #[test]

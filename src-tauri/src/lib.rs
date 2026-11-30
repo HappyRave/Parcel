@@ -9,7 +9,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::history::HistoryView;
-use crate::live::{Live, local_midnight};
+use crate::live::{Live, Range, local_midnight};
 use crate::settings::Settings;
 
 mod history;
@@ -135,6 +135,71 @@ fn select_app(app: AppHandle, path: Option<String>) {
         .expect("live lock")
         .select(path);
     emit_live(&app);
+    spawn_refresh_range(app);
+}
+
+/// Switches the Live tab's range and fetches its history.
+#[tauri::command]
+fn set_range(app: AppHandle, range: Range) {
+    app.state::<Link>()
+        .live
+        .lock()
+        .expect("live lock")
+        .set_range(range);
+    emit_live(&app);
+    spawn_refresh_range(app);
+}
+
+fn spawn_refresh_range(app: AppHandle) {
+    let Ok(requester) = requester(&app.state::<Link>()) else {
+        return;
+    };
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = refresh_range(&app, &requester).await {
+            eprintln!("range history: {e}");
+        }
+    });
+}
+
+/// Fetches the Live range's bins from history, with hosts for the app the view lists, then
+/// sends the view. Asks twice when the listed app changes with the history (no pick: the busiest).
+async fn refresh_range(app: &AppHandle, requester: &Requester) -> Result<(), Error> {
+    for _ in 0..2 {
+        let (range, listed) = {
+            let link = app.state::<Link>();
+            let live = link.live.lock().expect("live lock");
+            (live.range(), live.view().selected)
+        };
+        if range == Range::Minutes5 {
+            return Ok(());
+        }
+        let (step, slots) = range.bins();
+        let now = now_millis();
+        let as_of = now / 60_000 * 60_000;
+        let from = (now / step * step).saturating_sub((slots as u64 - 1) * step);
+        let request = Request::Series {
+            from,
+            to: now,
+            step,
+            hosts_of: listed.clone(),
+        };
+        match requester.request(request).await? {
+            Reply::Series { bins } => {
+                let link = app.state::<Link>();
+                let mut live = link.live.lock().expect("live lock");
+                live.set_history(range, bins, as_of);
+                if live.view().selected == listed {
+                    break;
+                }
+            }
+            other => {
+                eprintln!("range history: {other:?}");
+                return Ok(());
+            }
+        }
+    }
+    emit_live(app);
+    Ok(())
 }
 
 fn emit_live(app: &AppHandle) {
@@ -192,14 +257,20 @@ async fn refresh_today(app: &AppHandle, requester: &Requester) -> Result<(), Err
     Ok(())
 }
 
-/// Keeps the Live tab's "today" totals in step with history, once a minute.
-async fn follow_today(app: AppHandle, requester: Requester) {
+/// Keeps the Live tab's "today" totals and range in step with history, once a minute, just
+/// after the service has written the minute.
+async fn follow_history(app: AppHandle, requester: Requester) {
     loop {
         if let Err(e) = refresh_today(&app, &requester).await {
             eprintln!("today's totals: {e}");
             return;
         }
-        tokio::time::sleep(Duration::from_secs(60)).await;
+        if let Err(e) = refresh_range(&app, &requester).await {
+            eprintln!("range history: {e}");
+            return;
+        }
+        let into_minute = now_millis() % 60_000;
+        tokio::time::sleep(Duration::from_millis(62_000 - into_minute)).await;
     }
 }
 
@@ -226,7 +297,7 @@ async fn keep_linked(app: AppHandle) {
                     },
                 );
                 emit_live(&app);
-                let today = tokio::spawn(follow_today(app.clone(), conn.requester()));
+                let today = tokio::spawn(follow_history(app.clone(), conn.requester()));
                 let reason = loop {
                     match conn.next().await {
                         Ok(Some(tick)) => {
@@ -294,6 +365,7 @@ pub fn run() {
             history,
             usage,
             select_app,
+            set_range,
             status,
             update_geo,
             clear_history,

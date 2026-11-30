@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Bumped on any breaking change to the messages below.
-pub const PROTOCOL: u32 = 8;
+pub const PROTOCOL: u32 = 9;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -49,6 +49,14 @@ pub enum Request {
     /// Per-app totals for each local calendar day from `from` to `to` (days since 1970-01-01,
     /// both included).
     Daily { from: i64, to: i64 },
+    /// Per-app totals in `step`-long bins from `from` to `to` (ms since the epoch); hosts only
+    /// for the app at `hosts_of`.
+    Series {
+        from: u64,
+        to: u64,
+        step: u64,
+        hosts_of: Option<String>,
+    },
     /// The data the settings sheet shows.
     Status,
     /// Starts a DB-IP check now; answered at once with the status (`geo_checking` set).
@@ -67,6 +75,10 @@ pub enum Reply {
     /// Days with traffic only, oldest first.
     Daily {
         days: Vec<DayUsage>,
+    },
+    /// Bins with traffic only, oldest first; each `at` is the bin's start.
+    Series {
+        bins: Vec<Tick>,
     },
     Status(Status),
     Error {
