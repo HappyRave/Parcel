@@ -9,6 +9,8 @@ use parcel_ipc::messages::{Reply, Request, Status};
 use parcel_ipc::pipe::Handler;
 
 use crate::dbip::GeoState;
+use crate::favicon::Favicons;
+use crate::npcap_fetch::NpcapFetcher;
 
 /// How long a clear waits for the engine thread, which takes it between ticks.
 const CLEAR_TIMEOUT: Duration = Duration::from_secs(20);
@@ -17,7 +19,8 @@ const CLEAR_TIMEOUT: Duration = Duration::from_secs(20);
 pub type ClearRequest = Sender<Result<(), String>>;
 
 /// Answers the app's requests: history from a read-only connection beside the recorder's,
-/// the settings sheet's status, DB-IP checks and clearing history.
+/// the settings sheet's status, DB-IP checks, clearing history, site icons and the Npcap
+/// installer download.
 ///
 /// # Errors
 /// When the database can't be opened.
@@ -26,16 +29,21 @@ pub fn handler(
     geo: Arc<Mutex<GeoState>>,
     wake_geo: Sender<()>,
     clear: Sender<ClearRequest>,
+    favicons: Favicons,
+    npcap: NpcapFetcher,
 ) -> rusqlite::Result<Handler> {
     let store = Mutex::new(Store::open_read(db)?);
     let db = db.to_owned();
+    let fetcher = npcap.clone();
     let status = move || {
         let geo = geo.lock().expect("geo state lock").clone();
         Reply::Status(Status {
             geo_month: geo.month,
             geo_checking: geo.checking,
             geo_error: geo.error,
+            geo_progress: geo.progress,
             history_bytes: size_on_disk(&db),
+            npcap: fetcher.status(),
         })
     };
     Ok(Arc::new(move |request| match request {
@@ -101,6 +109,13 @@ pub fn handler(
                 error(e)
             }
         },
+        Request::Icon { service } => Reply::Icon {
+            icon: favicons.get(&service),
+        },
+        Request::FetchNpcap => {
+            npcap.start();
+            status()
+        }
     }))
 }
 

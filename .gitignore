@@ -25,3 +25,5 @@ Thumbs.db
 
 # Tauri-generated schemas
 src-tauri/gen/
+# parcel-service.exe copied in by `pnpm bundle`
+src-tauri/binaries/

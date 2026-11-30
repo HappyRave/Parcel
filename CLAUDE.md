@@ -13,10 +13,45 @@ work. The service (installed, or in console mode) runs Npcap (packets, DNS and S
 engine, which sends per-second ticks by app and remote host over the pipe and records them to
 SQLite. The app's Live tab is the R3 home mock: custom title bar (tabs, npcap / etw / service
 pills, own window buttons), KPI row, the mirrored by-app graph over 5 minutes (H3 scales, by app
-| 2 colours, hover tooltip), apps over 5 minutes and the picked app's hosts (letter tiles,
-stamps, network, packets, 60 s sparkline). The S1 settings sheet and History Y1 work. Not
-built: favicons and app icons, Map, Flow, tray flyout, first run, the installer. Update this
-file as pieces land.
+| 2 colours, hover tooltip), apps over 5 minutes and the picked app's hosts (icon tiles,
+stamps, network, packets, 60 s sparkline). The S1 settings sheet, History Y1, the icon tiles
+and first run (R7 W1) work. Not built: Map, Flow, tray flyout, the NSIS installer's service
+registration. Update this file as pieces land.
+
+First run (R7 W1, built 2026-11-30): `src-tauri/src/setup.rs` turns the link, the service's
+`Status` and the app's own jobs into a `SetupView` (service / npcap / geo steps: ready, needed
+with the last error, busy with a phase and bytes, unknown), command `setup_view`, polled by
+`lib/setup/Setup.svelte` (+ `Rail.svelte`). The wizard opens on first launch when a step is
+needed; when nothing is, first run ends by itself. First run is over once `setup-done` exists in
+the app config folder (`finish_setup`). `install_service` runs the `parcel-service.exe` next to
+the app (`elevate.rs`: ShellExecuteEx "runas", one UAC prompt) with `install`, which also
+repairs an existing registration (points it at this exe, starts it). `install_npcap` asks the
+service for the installer (`Request::FetchNpcap`: `npcap_fetch.rs` reads npcap.com's home page
+for `dist/npcap-<version>.exe`, downloads it to `npcap\` in the data folder and checks its
+Authenticode signature with WinVerifyTrust; ignored test `real_installer_downloads_and_checks_out`),
+then opens it elevated and waits. A run that started without Npcap polls every 3 s
+(`npcap::ready`: wpcap.dll + the `npcap` driver running) and restarts its capture in-process
+with Npcap (`runner::session`; the live seconds survive, clients reconnect). DB-IP downloads
+report bytes (`Status.geo_progress`). Later, the "Not recording" banner opens the service step
+and the "ETW only" banner the Npcap step. `pnpm bundle` builds the release service and ships it
+as a Tauri sidecar (`tauri.bundle.conf.json`, `scripts/sidecar.mjs`); in dev the app finds it in
+`target\debug`. `/?mock&firstrun` runs the wizard against the fake backend.
+
+Icons (R6 I3, built 2026-11-30): `Tile.svelte` shows an icon on a paper plate (apps ringed in
+their colour), a letter tile until it loads or when there is none, and asks again after a miss
+(15 s, doubling to 10 min). Exe icons: `src-tauri/src/icons.rs` draws the exe's first icon at
+48 px to PNG (`SHDefExtractIconW`; mask-only icons get alpha from the mask), local absolute
+paths only. Favicons: `parcel-service/src/favicon.rs` queues each service the first time a tick
+shows it (`Naming::icon_domain`: the brand's home domain, else a registered-domain service;
+none for networks and the local network), fetches `https://<domain>/` (then `www.`), reads the
+first 512 KB for `<link rel=icon | apple-touch-icon>` (SVG and the largest size first), then
+`/favicon.ico`; checks the format by its bytes (png / ico / svg / gif / jpg / webp, 256 KB max)
+and saves `favicons/<domain>.<ext>` in the data folder, or `<domain>.none`. Icons are refetched
+after 30 days, misses after 7. Both reach the webview through the `icon` URI scheme
+(`api.ts` `appIcon` / `siteIcon`: `app/<path>`, `site/<service>`); site icons come over the
+pipe (`Request::Icon { service }`, base64) and both are cached in memory for the app's
+lifetime. SVG favicons render with `color-scheme: light` (the plate is light in both themes).
+The ignored test `real_sites_have_icons` fetches a few real sites.
 
 Live ranges (built 2026-11-30): the graph's 5m / 1h / 24h / 30d (`set_range`, `live::Range`).
 Past 5m the whole tab but the KPIs follows the range (the owner picked "Graph + apps + hosts"),
@@ -129,9 +164,17 @@ target\debug\parcel-service.exe install   # admin: register + start the Parcel s
 cargo run -p parcel-service -- console --record events.jsonl   # also dump every Event (holds real hostnames: never commit one)
 pnpm tauri dev                           # the app, unelevated, connects to \\.\pipe\parcel
 pnpm dev                                 # UI only in a browser; open /?mock for the fake backend
+pnpm bundle                              # release NSIS bundle with parcel-service.exe as a sidecar
 cargo test --workspace; pnpm test; pnpm check
 cargo fmt --all; cargo clippy --workspace --all-targets
 ```
+
+**Admin commands: run them yourself** (decided 2026-11-30, the owner: "either paste complete
+paths, or execute them yourself"). The Run button and Claude's shells aren't elevated, so a bare
+`sc.exe stop Parcel` fails. Wrap the steps in one elevated PowerShell (`Start-Process powershell
+-Verb RunAs -Wait`, script passed with `-EncodedCommand`, output kept with `Start-Transcript` to a
+log you read back): the owner approves a single UAC prompt. Rebuilding the installed service:
+stop it, wait until `Stopped`, `cargo build -p parcel-service`, start it.
 
 ## Layout
 
@@ -156,17 +199,23 @@ crates/parcel-service   binary; main.rs parses console / install / uninstall / r
                         Kernel-Network, DNS-Client, Kernel-Process), ntpath.rs (device → drive
                         paths),
                         capture/ports.rs (socket-table poll), process.rs (pid → exe path + name),
-                        dbip.rs (monthly DB-IP download, `GeoState`), history.rs (answers
-                        every Request: usage, status, DB-IP check, clear).
+                        dbip.rs (monthly DB-IP download, `GeoState`), favicon.rs (site icon
+                        fetch + disk cache), npcap_fetch.rs (Npcap installer download + signature
+                        check), counted.rs (download progress), history.rs (answers every
+                        Request: usage, status, DB-IP check, clear, icon, Npcap fetch).
                         build.rs makes wpcap.lib from lib/wpcap.def with lib.exe (needs the VS C++
                         build tools) and delay-loads wpcap.dll
 src-tauri               keeps one pipe Connection, live.rs builds the Live view, history.rs the
-                        History bars, settings.rs the saved settings; emits `live`, `service`,
+                        History bars, settings.rs the saved settings, icons.rs exe icons and the
+                        `icon` URI scheme (in lib.rs), setup.rs the first-run wizard, elevate.rs
+                        UAC launches; emits `live`, `service`,
                         `settings`; commands `service_state`, `history`, `usage`, `select_app`, `set_range`, `status`, `update_geo`,
-                        `clear_history`, `get_settings`, `set_settings`;
+                        `clear_history`, `get_settings`, `set_settings`, `setup_view`,
+                        `finish_setup`, `install_service`, `install_npcap`;
                         window decorations off (custom title bar)
 src/                    lib/api.ts wraps invoke/listen; lib/dev/mock.ts (fake backend);
                         lib/settings.svelte.ts (settings state, theme + palette on <html>);
+                        lib/setup/ Setup, Rail (first-run wizard);
                         routes/+page.svelte; lib/chrome/ TitleBar, Settings; lib/live/ Kpis,
                         LiveGraph, AppList, HostTable, Tile (Live tab), Apps.svelte (History's
                         tables); lib/history/ History (bars + tables), HistoryGraph
@@ -313,5 +362,22 @@ Design rounds live on `design/lab/index.html` (`design-round` skill), never deci
   - Applied 2026-11-30: P3 in `app.css` (`--cN`, `--cN-ink` for dark letters), K2 in
     `live::spread_colors` (list and band colours agree). P4 Vivid applied
     2026-11-30 with the settings sheet (`data-palette="vivid"`, values from the lab's R5 script).
+- **R6 icon tiles (decided 2026-11-30):** the owner: "I3 Ring". An icon sits on a paper plate
+  (`#f4f1ea` dark, white with a line in light) with a 2 px ring in the app's colour, so the tile
+  still links to the graph band; host plates have no ring; no icon keeps the letter tile. Came
+  along as drawn without a separate answer: 16 px favicons are scaled with hard pixels. Brand
+  icons come from the brand's home domain, the first one listed in `brands.json` (the owner
+  picked "First listed"); the service reads the homepage's `<link rel=icon>`, else
+  `/favicon.ico` (the owner picked "Homepage + /favicon.ico").
+- **First run (decided 2026-11-30, the owner):** O2 becomes a wizard, one screen per step, a step
+  already in place skipped; bundle what can be bundled. Npcap's free license forbids bundling it or
+  a silent install, so Parcel downloads the official installer from npcap.com and opens it (the
+  owner picked "Download + launch"). DB-IP is not bundled: the service downloads it on first start
+  and the step shows progress ("Download on first start"). The service exe ships inside the app
+  and installs with one UAC prompt; the NSIS installer stays a separate task ("Wizard only").
+  **R7 verdict (2026-11-30):** "W1 ROute Rail"; nothing to do on first launch: "no wizard"; the
+  wizard is "only first launch, and the poarticular step is shown when clicking the banner" (the
+  Npcap banner opens the Npcap step, a missing service's banner the service step); the location
+  step moves on while the download continues ("yes"); copy left to Claude.
 - **Parcel's own traffic (decided 2026-11-23):** the owner: "Parcel's own favicon traffic is shown as
   Parcel's traffic". Parcel is listed like any other app.

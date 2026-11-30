@@ -7,9 +7,12 @@ use tracing_subscriber::EnvFilter;
 
 mod adapters;
 mod capture;
+mod counted;
 mod data;
 mod dbip;
+mod favicon;
 mod history;
+mod npcap_fetch;
 mod ntpath;
 mod process;
 mod runner;

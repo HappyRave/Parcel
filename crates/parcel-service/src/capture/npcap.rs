@@ -9,6 +9,8 @@ use parcel_core::capture::{CaptureError, CaptureSource};
 use parcel_core::event::{Event, now_millis};
 use parcel_core::packet::Decoder;
 use pcap::{Capture, Device};
+use windows_service::service::{ServiceAccess, ServiceState};
+use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 use windows_sys::Win32::System::LibraryLoader::SetDllDirectoryW;
 
 use crate::adapters;
@@ -29,12 +31,32 @@ fn failed(message: impl ToString) -> CaptureError {
     }
 }
 
+fn npcap_dir() -> PathBuf {
+    let system =
+        std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
+    system.join("System32").join("Npcap")
+}
+
+/// Npcap's library is in place and its driver is running: a capture can start.
+pub fn ready() -> bool {
+    npcap_dir().join("wpcap.dll").is_file() && driver_running()
+}
+
+fn driver_running() -> bool {
+    let Ok(manager) = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)
+    else {
+        return false;
+    };
+    manager
+        .open_service("npcap", ServiceAccess::QUERY_STATUS)
+        .and_then(|s| s.query_status())
+        .is_ok_and(|s| s.current_state == ServiceState::Running)
+}
+
 /// Points the delay-loaded `wpcap.dll` at Npcap's folder. Without this check, a missing Npcap
 /// would crash the process at the first pcap call.
 fn load_npcap() -> Result<(), CaptureError> {
-    let system =
-        std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
-    let dir = system.join("System32").join("Npcap");
+    let dir = npcap_dir();
     if !dir.join("wpcap.dll").is_file() {
         return Err(CaptureError::NotInstalled(NAME));
     }

@@ -6,10 +6,13 @@ import type {
   HistoryView,
   HostRow,
   LiveView,
+  Phase,
   Range,
   ServiceState,
   Settings,
+  SetupView,
   Status,
+  Step,
 } from "$lib/api";
 
 const WINDOW = 300;
@@ -85,16 +88,49 @@ const APPS = [
   },
 ];
 
+const svg = (body: string) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${body}</svg>`)}`;
+
+/** Stand-in icons from the R6 lab drawings, keyed like `icon://` paths; the rest show letters. */
+const MOCK_ICONS: Record<string, string> = {
+  [`app/${APPS[0].path}`]: svg(
+    `<circle cx="16" cy="16" r="15" fill="#db4437"/><path d="M16 16 L3 23.5 A15 15 0 0 1 3 8.5Z" fill="#0f9d58"/><path d="M16 16 L29 23.5 A15 15 0 0 1 3 23.5Z" fill="#f4b400"/><circle cx="16" cy="16" r="7" fill="#fff"/><circle cx="16" cy="16" r="5.4" fill="#4285f4"/>`,
+  ),
+  [`app/${APPS[1].path}`]: svg(
+    `<circle cx="16" cy="16" r="15" fill="#171a21"/><circle cx="20" cy="12" r="5" fill="none" stroke="#c7d5e0" stroke-width="2"/><circle cx="11" cy="21" r="3.4" fill="#c7d5e0"/><path d="M11 21 L20 12" stroke="#c7d5e0" stroke-width="2"/>`,
+  ),
+  [`app/${APPS[2].path}`]: svg(
+    `<rect width="32" height="32" rx="7" fill="#d97757"/>${[0, 30, 60, 90, 120, 150].map((a) => `<rect x="15" y="5" width="2.4" height="22" rx="1.2" fill="#fff" transform="rotate(${a} 16 16)"/>`).join("")}`,
+  ),
+  [`app/${APPS[3].path}`]: svg(
+    `<rect width="32" height="32" rx="8" fill="#5865f2"/><path d="M8 11 Q16 7 24 11 L26 22 Q22 25 19 24 L18 22 Q16 23 14 22 L13 24 Q10 25 6 22Z" fill="#fff"/><circle cx="12.5" cy="17" r="2" fill="#5865f2"/><circle cx="19.5" cy="17" r="2" fill="#5865f2"/>`,
+  ),
+  [`app/${APPS[4].path}`]: svg(`<circle cx="16" cy="16" r="15" fill="#1ed760"/><path d="M8 12 Q16 8 24 12 M9 17 Q16 14 23 17 M10 22 Q16 19.5 22 22" stroke="#000" stroke-width="2.4" fill="none" stroke-linecap="round"/>`),
+  "site/YouTube": svg(`<rect x="1" y="6" width="30" height="20" rx="6" fill="#ff0000"/><path d="M13 11 L21 16 L13 21Z" fill="#fff"/>`),
+  "site/GitHub": svg(
+    `<circle cx="16" cy="16" r="15" fill="#0d1117"/><path d="M10 25 V21 Q7 21 7 17 Q7 13 9.5 12 L9 8 L12.5 10 Q16 9 19.5 10 L23 8 L22.5 12 Q25 13 25 17 Q25 21 22 21 V25" fill="#fff"/>`,
+  ),
+  "site/Steam": svg(`<circle cx="16" cy="16" r="15" fill="#171a21"/><circle cx="16" cy="16" r="6" fill="#c7d5e0"/>`),
+};
+
 /** Dev-only fake backend: `pnpm dev`, then open `/?mock`. Ticks a fake Live view every second. */
 export function installMock() {
-  const state: ServiceState = {
-    state: "connected",
-    service: "mock service",
-    capture: { npcap: true, etw: true },
-  };
+  // `/?mock&firstrun`: nothing installed yet, so the first-run wizard opens.
+  const firstRun = new URLSearchParams(window.location.search).has("firstrun");
+  const state: ServiceState = firstRun
+    ? { state: "offline", reason: "the service isn't running" }
+    : { state: "connected", service: "mock service", capture: { npcap: true, etw: true } };
   let selected: string | null = null;
   let settings: Settings = { theme: "system", graph: "apps", palette: "postal" };
-  const status: Status = { geoMonth: "2026-11", geoChecking: false, geoError: null, historyBytes: 184_000_000 };
+  const status: Status = {
+    geoMonth: "2026-11",
+    geoChecking: false,
+    geoError: null,
+    geoProgress: { done: 0, total: 0 },
+    historyBytes: 184_000_000,
+    npcap: { running: false, progress: { done: 0, total: 0 }, installer: null, error: null },
+  };
+  const setup = mockSetup(state, status);
   // Per-second totals over the window, seeded so the graph starts full.
   let seed = 7;
   const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
@@ -178,7 +214,8 @@ export function installMock() {
   };
 
   const commands: { [K in keyof Commands]: Commands[K] } = {
-    service_state: () => state,
+    service_state: () => ({ ...state }),
+    ...setup,
     history: ({ days }) => historyView(days),
     usage: ({ from, to }) => {
       let down = 0;
@@ -230,12 +267,95 @@ export function installMock() {
     },
     { shouldMockEvents: true },
   );
+  // Icons without the `icon://` protocol: drawn stand-ins, and a failing URL for the rest.
+  (window as unknown as { __TAURI_INTERNALS__: { convertFileSrc: (path: string) => string } }).__TAURI_INTERNALS__.convertFileSrc =
+    (path) => MOCK_ICONS[path] ?? "mock-missing:";
 
   setInterval(() => {
     series.shift();
     series.push(next());
     void emit("live", view());
   }, 1000);
+}
+
+/**
+ * The first-run wizard's commands over a mutable service `state` and `status`: installs take a
+ * few seconds, the location download about 15 s. Mirrors `setup::view` on the Rust side.
+ */
+function mockSetup(state: ServiceState, status: Status) {
+  const firstRun = state.state !== "connected";
+  let done = !firstRun;
+  let serviceJob: Step = { state: "needed", error: null };
+  let npcapJob: Step = { state: "needed", error: null };
+  const goOnline = (npcap: boolean) => {
+    Object.assign(state, { state: "connected", service: "mock service", capture: { npcap, etw: true } });
+    delete (state as { reason?: string }).reason;
+    void emit("service", { ...state });
+  };
+  const busy = (phase: Phase, d = 0, t = 0): Step => ({ state: "busy", phase, done: d, total: t });
+  if (firstRun) {
+    status.geoMonth = null;
+    status.geoChecking = true;
+  }
+  const view = (): SetupView => {
+    const connected = state.state === "connected";
+    const npcapOn = state.state === "connected" && state.capture.npcap;
+    const service: Step = connected ? { state: "ready" } : serviceJob;
+    const npcap: Step = !connected ? { state: "unknown" } : npcapOn ? { state: "ready" } : npcapJob;
+    const geo: Step = !connected
+      ? { state: "unknown" }
+      : status.geoMonth
+        ? { state: "ready" }
+        : status.geoError && !status.geoChecking
+          ? { state: "needed", error: status.geoError }
+          : busy("download", status.geoProgress.done, status.geoProgress.total);
+    const todo = [service, npcap, geo].some((s) => s.state === "needed" || s.state === "busy");
+    if (!done && [service, npcap, geo].every((s) => s.state === "ready")) {
+      done = true;
+    }
+    return { wizard: !done && todo, service, npcap, geo, geoMonth: status.geoMonth };
+  };
+  const startGeo = () => {
+    status.geoChecking = true;
+    status.geoError = null;
+    status.geoProgress = { done: 0, total: 62_000_000 };
+    const tick = setInterval(() => {
+      status.geoProgress = { ...status.geoProgress, done: status.geoProgress.done + 4_100_000 };
+      if (status.geoProgress.done >= status.geoProgress.total) {
+        clearInterval(tick);
+        status.geoChecking = false;
+        status.geoMonth = "2026-11";
+      }
+    }, 1000);
+  };
+  return {
+    setup_view: view,
+    finish_setup: () => {
+      done = true;
+    },
+    install_service: () => {
+      serviceJob = busy("permission");
+      setTimeout(() => (serviceJob = busy("starting")), 1500);
+      setTimeout(() => {
+        goOnline(false);
+        startGeo();
+      }, 2500);
+    },
+    install_npcap: () => {
+      let d = 0;
+      npcapJob = busy("download", d, 1_200_000);
+      const tick = setInterval(() => {
+        d += 300_000;
+        npcapJob = busy("download", d, 1_200_000);
+        if (d >= 1_200_000) {
+          clearInterval(tick);
+          npcapJob = busy("installer");
+          setTimeout(() => (npcapJob = busy("starting")), 3000);
+          setTimeout(() => goOnline(true), 4500);
+        }
+      }, 400);
+    },
+  };
 }
 
 /** Fake history starts this many days ago. */

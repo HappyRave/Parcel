@@ -7,18 +7,23 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use flate2::read::GzDecoder;
 use parcel_core::geo::{self, Geo};
+use parcel_ipc::messages::Progress;
+
+use crate::counted::Counted;
 
 const KINDS: [&str; 2] = ["city", "asn"];
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 const BASE_URL: &str = "https://download.db-ip.com/free";
 
-/// The DB-IP side of the settings sheet.
+/// The DB-IP side of the settings sheet and the first-run location step.
 #[derive(Debug, Default, Clone)]
 pub struct GeoState {
     /// `YYYY-MM` of the city file in use.
     pub month: Option<String>,
     pub checking: bool,
     pub error: Option<String>,
+    /// The file being downloaded, compressed bytes.
+    pub progress: Progress,
 }
 
 /// Keeps `geo` loaded from `dir` and fetches each new month's DB-IP Lite files, checking daily
@@ -28,7 +33,7 @@ pub fn keep_updated(dir: &Path, geo: &RwLock<Geo>, state: &Mutex<GeoState>, wake
     *geo.write().expect("geo lock") = load(dir);
     loop {
         state.lock().expect("geo state lock").checking = true;
-        let (changed, error) = refresh(dir);
+        let (changed, error) = refresh(dir, state);
         if changed {
             *geo.write().expect("geo lock") = load(dir);
             prune(dir);
@@ -37,6 +42,7 @@ pub fn keep_updated(dir: &Path, geo: &RwLock<Geo>, state: &Mutex<GeoState>, wake
             month: month_in_use(dir),
             checking: false,
             error,
+            progress: Progress::default(),
         };
         // Pokes that came in during this check are answered by it.
         loop {
@@ -112,7 +118,7 @@ fn load(dir: &Path) -> Geo {
 
 /// Downloads this month's files when missing, falling back to last month's early in a month
 /// before DB-IP publishes. Returns whether anything new arrived, and the first failure.
-fn refresh(dir: &Path) -> (bool, Option<String>) {
+fn refresh(dir: &Path, state: &Mutex<GeoState>) -> (bool, Option<String>) {
     let this = month_of(SystemTime::now());
     let mut changed = false;
     let mut error = None;
@@ -124,7 +130,7 @@ fn refresh(dir: &Path) -> (bool, Option<String>) {
             if have.as_deref().is_some_and(|h| h >= want.as_str()) {
                 break;
             }
-            match download(dir, kind, month) {
+            match download(dir, kind, month, state) {
                 Ok(true) => {
                     changed = true;
                     break;
@@ -142,7 +148,12 @@ fn refresh(dir: &Path) -> (bool, Option<String>) {
 }
 
 /// `Ok(false)` when DB-IP has no file for that month (yet).
-fn download(dir: &Path, kind: &str, month: (i64, u32)) -> Result<bool, Box<dyn std::error::Error>> {
+fn download(
+    dir: &Path,
+    kind: &str,
+    month: (i64, u32),
+    state: &Mutex<GeoState>,
+) -> Result<bool, Box<dyn std::error::Error>> {
     let name = file_name(kind, month);
     let url = format!("{BASE_URL}/{name}.gz");
     let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -156,12 +167,15 @@ fn download(dir: &Path, kind: &str, month: (i64, u32)) -> Result<bool, Box<dyn s
     };
     tracing::info!("DB-IP: downloading {url}");
     let part = dir.join(format!("{name}.part"));
+    let total = response.body().content_length().unwrap_or(0);
+    let progress = |done| {
+        state.lock().expect("geo state lock").progress = Progress { done, total };
+    };
+    progress(0);
     let result = (|| -> io::Result<()> {
         let mut out = BufWriter::new(File::create(&part)?);
-        io::copy(
-            &mut GzDecoder::new(response.into_body().into_reader()),
-            &mut out,
-        )?;
+        let body = Counted::new(response.into_body().into_reader(), &progress);
+        io::copy(&mut GzDecoder::new(body), &mut out)?;
         out.into_inner()
             .map_err(io::IntoInnerError::into_error)?
             .sync_all()?;

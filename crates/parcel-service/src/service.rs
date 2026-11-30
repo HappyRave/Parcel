@@ -40,10 +40,11 @@ fn explain(e: windows_service::Error, doing: &str) -> String {
 }
 
 /// Registers this executable as the `Parcel` service (automatic start, LocalSystem, restarts
-/// after a crash) and starts it.
+/// after a crash) and starts it. An existing registration is pointed at this executable and
+/// started, so this also repairs a stopped or moved service.
 ///
 /// # Errors
-/// A message, e.g. when not elevated or already installed.
+/// A message, e.g. when not elevated.
 pub fn install() -> Result<(), String> {
     let manager = ServiceManager::local_computer(
         None::<&str>,
@@ -63,12 +64,21 @@ pub fn install() -> Result<(), String> {
         account_name: None, // LocalSystem: ETW and Npcap need it
         account_password: None,
     };
-    let service = manager
-        .create_service(
-            &info,
-            ServiceAccess::CHANGE_CONFIG | ServiceAccess::START | ServiceAccess::QUERY_STATUS,
-        )
-        .map_err(|e| explain(e, "installing"))?;
+    let access = ServiceAccess::CHANGE_CONFIG | ServiceAccess::START | ServiceAccess::QUERY_STATUS;
+    let service = match manager.create_service(&info, access) {
+        Err(windows_service::Error::Winapi(e))
+            if e.raw_os_error() == Some(ERROR_SERVICE_EXISTS) =>
+        {
+            let service = manager
+                .open_service(NAME, access)
+                .map_err(|e| explain(e, "opening the service"))?;
+            service
+                .change_config(&info)
+                .map_err(|e| explain(e, "updating the service"))?;
+            service
+        }
+        created => created.map_err(|e| explain(e, "installing"))?,
+    };
     service
         .set_description(DESCRIPTION)
         .map_err(|e| explain(e, "describing"))?;
@@ -88,9 +98,15 @@ pub fn install() -> Result<(), String> {
     service
         .set_failure_actions_on_non_crash_failures(true)
         .map_err(|e| explain(e, "setting crash recovery"))?;
-    service
-        .start::<OsString>(&[])
-        .map_err(|e| explain(e, "starting"))?;
+    let state = service
+        .query_status()
+        .map_err(|e| explain(e, "querying"))?
+        .current_state;
+    if state == ServiceState::Stopped {
+        service
+            .start::<OsString>(&[])
+            .map_err(|e| explain(e, "starting"))?;
+    }
     println!(
         "installed and started the {NAME} service ({})",
         exe.display()

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { RANGES, type AppRow, type Range } from "$lib/api";
+  import { RANGES, appIcon, type AppRow, type Range } from "$lib/api";
   import { bytes } from "$lib/format";
   import Tile from "./Tile.svelte";
 
@@ -18,7 +18,7 @@
   <div class="rows">
     {#each apps as a (a.path)}
       <button class="approw" class:on={a.path === selected} onclick={() => onpick(a.path)}>
-        <Tile label={a.name} color={a.color} large />
+        <Tile label={a.name} color={a.color} icon={appIcon(a.path)} ring large />
         <span class="ell" title={a.path}><b>{a.name}</b> <span class="mute num exe">{a.exe}</span></span>
         <span class="num in val">{bytes(a.down)}</span>
         <span class="bar">

@@ -6,10 +6,12 @@
     openDbIp,
     selectApp,
     serviceState,
+    setupView,
     type LiveView,
     type ServiceState,
   } from "$lib/api";
   import Settings from "$lib/chrome/Settings.svelte";
+  import Setup from "$lib/setup/Setup.svelte";
   import TitleBar from "$lib/chrome/TitleBar.svelte";
   import History from "$lib/history/History.svelte";
   import AppList from "$lib/live/AppList.svelte";
@@ -24,32 +26,71 @@
   let service = $state<ServiceState>({ state: "connecting" });
   let live = $state<LiveView | null>(null);
   let settingsOpen = $state(false);
+  /** The first-run wizard ("all"), or one step opened from a banner; null: the app. */
+  let wizard = $state<"all" | "service" | "npcap" | null>(null);
 
   const selectedName = $derived(live?.apps.find((a) => a.path === live?.selected)?.name ?? "");
   const npcap = $derived(service.state === "connected" && service.capture.npcap);
+
+  /** Asks until the service has answered or is known to be missing, then opens the wizard if needed. */
+  function decideFirstRun() {
+    let poll = 0;
+    const ask = async () => {
+      try {
+        const v = await setupView();
+        if (v.service.state === "unknown") {
+          return;
+        }
+        clearInterval(poll);
+        if (v.wizard) {
+          wizard = "all";
+        }
+      } catch (e) {
+        clearInterval(poll);
+        console.error("setup:", e);
+      }
+    };
+    poll = window.setInterval(ask, 700);
+    void ask();
+    return () => clearInterval(poll);
+  }
 
   onMount(() => {
     const stops = [onService((s) => (service = s)), onLive((v) => (live = v))];
     serviceState().then((s) => (service = s));
     const stopSettings = followSettings();
+    const stopDeciding = decideFirstRun();
     return () => {
       stops.forEach((p) => p.then((stop) => stop()));
       stopSettings();
+      stopDeciding();
     };
   });
 </script>
 
 <div class="app">
-  <TitleBar {tabs} bind:tab {service} {settingsOpen} onsettings={() => (settingsOpen = !settingsOpen)} />
+  <TitleBar tabs={wizard ? [] : tabs} bind:tab {service} {settingsOpen} onsettings={() => (settingsOpen = !settingsOpen)} />
   {#if settingsOpen}
     <Settings {service} onclose={() => (settingsOpen = false)} />
   {/if}
 
-  {#if service.state === "offline"}
-    <div class="banner">Not recording: {service.reason}.</div>
+  {#if service.state === "offline" && !wizard}
+    <div class="banner">
+      Not recording: {service.reason}.
+      <span class="spacer"></span>
+      <button class="bbtn" onclick={() => (wizard = "service")}>Install service</button>
+    </div>
+  {:else if service.state === "connected" && !npcap && !wizard}
+    <div class="banner">
+      Running on ETW only. Bytes per app work; packet counts and most hostnames need Npcap.
+      <span class="spacer"></span>
+      <button class="bbtn" onclick={() => (wizard = "npcap")}>Install Npcap</button>
+    </div>
   {/if}
 
-  {#if tab === "Live"}
+  {#if wizard}
+    <Setup only={wizard === "all" ? null : wizard} onclose={() => (wizard = null)} />
+  {:else if tab === "Live"}
     {#if live}
       <Kpis kpis={live.kpis} />
       <LiveGraph graph={live.graph} range={live.range} />
@@ -84,6 +125,21 @@
     border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, var(--win));
     font-size: 12px;
     flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .banner .spacer {
+    flex: 1;
+  }
+  .bbtn {
+    font: 600 12px var(--ui);
+    padding: 4px 11px;
+    border-radius: 5px;
+    background: var(--kraft);
+    border: 0;
+    color: #1a1206;
+    white-space: nowrap;
   }
   .lower {
     flex: 1;

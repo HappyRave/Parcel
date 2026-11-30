@@ -188,6 +188,50 @@ h1 small { color: var(--mute); font-weight: 400; font-size: 14px; }
 .metrics { font: 11px var(--mono); color: var(--mute); margin-top: 8px; display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; }
 .metrics b { color: var(--ink); font-weight: 600; text-align: right; }
 .metrics b.low { color: var(--bad); }
+.ic { width: 22px; height: 22px; display: inline-grid; place-items: center; flex: none; position: relative; border-radius: 5px; }
+.ic.sm { width: 18px; height: 18px; border-radius: 4px; }
+.ic > svg { width: 100%; height: 100%; display: block; }
+.ic.let { font: 700 12px var(--ui); }
+.ic.sm.let { font-size: 10px; }
+.ic.plate { background: #f4f1ea; padding: 3px; }
+.light .ic.plate { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.ic.under::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -5px; height: 2px; border-radius: 1px; background: var(--k); }
+.ic.ring { box-shadow: 0 0 0 2px var(--k); }
+.light .ic.plate.ring { box-shadow: 0 0 0 2px var(--k); }
+.ic.stamp6 { padding: 4px; border-radius: 0; }
+.ic.stamp6 > .frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ic.stamp6 > .face { position: relative; width: 100%; height: 100%; background: #f4f1ea; display: grid; place-items: center; }
+.ic.stamp6 > .face svg { width: 100%; height: 100%; display: block; }
+.ic.stamp6.sm { padding: 3px; }
+.r6 { --rowbg: var(--win); }
+.r6 .approw { grid-template-columns: 22px 1fr auto; padding: 8px 12px; --rowbg: var(--win); }
+.r6 .approw.on { --rowbg: var(--raise); }
+.light .r6 .approw.on { --rowbg: #e9e4d8; }
+.r6 .hrow { grid-template-columns: 18px minmax(0, 1fr) 62px; padding: 7px 12px; --rowbg: var(--win); }
+.r6 .dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 6px; vertical-align: 1px; }
+.r7round .pill { white-space: nowrap; }
+.r7 { display: grid; grid-template-columns: 128px 1fr; height: 292px; }
+.r7 .rail { border-right: 1px solid var(--line); background: var(--panel); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.rstep { display: flex; gap: 7px; align-items: center; padding: 6px 7px; border-radius: 5px; color: var(--mute); font-size: 12px; }
+.rstep.on { background: var(--raise); color: var(--ink); box-shadow: inset 2px 0 0 var(--kraft); }
+.rstep .n { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font: 10px var(--mono); flex: none; }
+.rstep.done .n { background: #5fd068; border-color: #5fd068; color: #0c0d10; }
+.rstep.ready { color: var(--dim); }
+.rstep .stamp { font-size: 8px; padding: 0 3px; line-height: 11px; margin-left: auto; }
+.r7 .main { padding: 18px 20px; display: flex; flex-direction: column; min-width: 0; text-align: left; }
+.r7 h3, .r7card h3 { margin: 0 0 4px; font-size: 16px; }
+.r7 .main p, .r7card p { margin: 0 0 10px; color: var(--mute); font-size: 12px; }
+.r7 .acts { margin-top: auto; display: flex; gap: 8px; align-items: center; }
+.r7 .note { font-size: 11px; color: var(--dim); }
+.prog { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 4px 0 6px; }
+.prog b { display: block; height: 100%; background: var(--kraft); }
+.spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--kraft); display: inline-block; vertical-align: -2px; margin-right: 6px; }
+.errline { color: var(--bad); font-size: 12px; margin: 0 0 10px; }
+.r7card { width: 290px; text-align: left; }
+.dots { display: flex; gap: 5px; margin-bottom: 12px; align-items: center; font: 10px var(--mono); color: var(--mute); }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); display: inline-block; }
+.dots i.on { background: var(--kraft); }
+.sumrow { display: grid; grid-template-columns: 1fr auto; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12px; align-items: center; }
 .desk { background: linear-gradient(135deg, #1a2330, #2b2233); border-radius: 8px; padding: 18px 18px 0; display: flex; flex-direction: column; align-items: flex-end; }
 </style>
 </head>
@@ -443,6 +487,80 @@ because Windows doesn't render flag emoji.</p>
       <li>Palette: P1 (keep), P2, P3 or P4?</li>
       <li>Collisions: K1, K2 or K3?</li>
       <li>Tiles: light colours get dark letters (as drawn in P2–P4), or should every colour be dark enough for white letters?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============================================================ R6 -->
+<section class="round r3">
+  <h1>R6 <small>· icon tiles</small></h1>
+  <p class="lede">Real icons replace the letter tiles: the exe's own icon for apps, the site's favicon for hosts.
+  Today the tile's colour is what ties an app row to its graph band, and a real icon has its own colours, so each variant
+  has to keep that link somewhere. Each card shows the dark theme above L1 Paper below. Every card includes the hard cases: Steam's and GitHub's near-black
+  icons, a site that only has a blurry 16 px favicon, a host with no favicon and an app with no icon (letter fallback),
+  and Unknown app (grey). Icons are placeholders that I drew; the real ones come from the exe and the site.</p>
+  <div class="labels"><span class="tag decided">decided: favicons fetched from the site itself · exe icons read by the app · letter tile when there is none</span>
+  <span class="tag decided">2026-11-30, owner: brand home domain = first listed · homepage &lt;link rel=icon&gt; + /favicon.ico</span>
+  <span class="tag pick">Claude's pick: I3</span><span class="tag decided">verdict 2026-11-30, owner: "I3 Ring"</span>
+  <span class="tag decided">came along as drawn, not answered separately: host plates without a ring · 16 px favicons scaled with hard pixels</span></div>
+  <div class="pal4" id="R6"></div>
+
+  <div class="questions">
+    <h2>Open questions</h2>
+    <ol>
+      <li>Tile: I1, I2, I3 or I4?</li>
+      <li>Host tiles get the same treatment without the colour (as drawn), since a host's colour links to nothing. OK?</li>
+      <li>A site with only a 16 px favicon: show it scaled up with hard pixels (as drawn, old-site.be), or use the letter tile?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============================================================ R7 -->
+<section class="round r3 r7round">
+  <h1>R7<small>· first run, step by step</small></h1>
+  <p class="lede">O2's checklist becomes a wizard: one screen per thing Parcel needs, and a step that's already done is
+  skipped. Parcel does as much as it can itself: the service ships inside the app and installs with one Windows
+  permission prompt; Npcap is downloaded from npcap.com and its own installer is opened (its license forbids bundling it
+  or installing it silently); location data is downloaded by the service, with no action needed.</p>
+  <div class="labels"><span class="tag decided">decided 2026-11-23: O2 welcome once, then the banner until Npcap is installed</span>
+  <span class="tag decided">2026-11-30, owner: one screen per step, done steps skipped · Npcap "Download + launch" · DB-IP "Download on first start" · "Wizard only" (no NSIS installer yet)</span>
+  <span class="tag pick">Claude's pick: W1</span>
+  <span class="tag decided">verdict 2026-11-30, owner: "W1 ROute Rail" · all in place: "no wizard" · "only first launch, and the poarticular step is shown when clicking the banner" · background location download: "yes" · copy: "review and fix yourself"</span>
+  <span class="tag">superseded: B1's in-place install (the banner opens the step instead)</span></div>
+
+  <div class="qblock">
+    <h3>Layout</h3>
+    <p>All three are shown on the same moment: the service was already installed, so Npcap is the first step on screen.</p>
+    <div class="opts">
+      <div class="opt"><h4><span class="code">W1</span>Route rail <span class="pickbadge">CLAUDE'S PICK</span></h4><div class="win" id="W1"></div><p>A rail lists every step. One that was already done gets a READY stamp and is passed over, so you can see why there are only two screens. The full window: nothing else to look at yet.</p></div>
+      <div class="opt"><h4><span class="code">W2</span>One card</h4><div class="win" id="W2"></div><p>A centred card with dots, one question at a time. The lightest option, but steps it skipped don't appear at all, so "2 of 2" can be confusing.</p></div>
+      <div class="opt"><h4><span class="code">W3</span>Over the app</h4><div class="win" id="W3"></div><p>The Live tab behind a sheet, like Settings, so the graph appears as steps finish. Before the service is installed, though, the tab behind is empty.</p></div>
+    </div>
+  </div>
+
+  <div class="qblock">
+    <h3>W1, every state</h3>
+    <p>Worst case: nothing installed yet. The service always comes first, because it is what installs and reports everything else.</p>
+    <div class="opts" id="W1states"></div>
+  </div>
+
+  <div class="qblock">
+    <h3>After the wizard</h3>
+    <p>Skipping Npcap gives O1's banner (decided). Its button now runs the same download and install as the wizard, in place.</p>
+    <div class="opts two">
+      <div class="opt"><h4><span class="code">B1</span>Banner</h4><div class="win" id="B1"></div></div>
+      <div class="opt"><h4><span class="code">B1</span>Banner, installing</h4><div class="win light" id="B1b"></div></div>
+    </div>
+  </div>
+
+  <div class="questions">
+    <h2>Open questions</h2>
+    <ol>
+      <li>Layout: W1, W2 or W3?</li>
+      <li>When everything is already in place on first launch: no wizard at all (Claude's pick), or a single welcome screen?</li>
+      <li>The wizard is first-run only (Claude's pick): a service that goes missing later shows the red service pill and a banner with "Reinstall service". Or should the wizard come back?</li>
+      <li>The location download continues in the background, so its step can move on straight away (as drawn). OK?</li>
+      <li>The copy on every screen (placeholder wording).</li>
     </ol>
   </div>
 </section>
@@ -1030,6 +1148,143 @@ const kGraph = cs => {
 document.getElementById("K1").innerHTML = kGraph([6, 6, 2, 0]);
 document.getElementById("K2").innerHTML = kGraph([6, 7, 2, 0]);
 document.getElementById("K3").innerHTML = kGraph([6, 1, 4, 8]);
+
+// -- R6
+const svg32 = b => `<svg viewBox="0 0 32 32">${b}</svg>`;
+const ICONS = {
+  chrome: svg32(`<circle cx="16" cy="16" r="15" fill="#db4437"/><path d="M16 16 L3 23.5 A15 15 0 0 1 3 8.5Z" fill="#0f9d58"/><path d="M16 16 L29 23.5 A15 15 0 0 1 3 23.5Z" fill="#f4b400"/><circle cx="16" cy="16" r="7" fill="#fff"/><circle cx="16" cy="16" r="5.4" fill="#4285f4"/>`),
+  steam: svg32(`<circle cx="16" cy="16" r="15" fill="#171a21"/><circle cx="20" cy="12" r="5" fill="none" stroke="#c7d5e0" stroke-width="2"/><circle cx="11" cy="21" r="3.4" fill="#c7d5e0"/><path d="M11 21 L20 12" stroke="#c7d5e0" stroke-width="2"/>`),
+  claude: svg32(`<rect width="32" height="32" rx="7" fill="#d97757"/>${[0, 30, 60, 90, 120, 150].map(a => `<rect x="15" y="5" width="2.4" height="22" rx="1.2" fill="#fff" transform="rotate(${a} 16 16)"/>`).join("")}`),
+  discord: svg32(`<rect width="32" height="32" rx="8" fill="#5865f2"/><path d="M8 11 Q16 7 24 11 L26 22 Q22 25 19 24 L18 22 Q16 23 14 22 L13 24 Q10 25 6 22Z" fill="#fff"/><circle cx="12.5" cy="17" r="2" fill="#5865f2"/><circle cx="19.5" cy="17" r="2" fill="#5865f2"/>`),
+  spotify: svg32(`<circle cx="16" cy="16" r="15" fill="#1ed760"/>${[[10, 9], [15, 7], [20, 5]].map(([y, w]) => `<path d="M${16 - w} ${y + 1} Q16 ${y - 2.5} ${16 + w} ${y + 2}" stroke="#000" stroke-width="2.4" fill="none" stroke-linecap="round"/>`).join("")}`),
+  winupdate: svg32(`<rect x="3" y="3" width="12" height="12" fill="#00a4ef"/><rect x="17" y="3" width="12" height="12" fill="#00a4ef"/><rect x="3" y="17" width="12" height="12" fill="#00a4ef"/><rect x="17" y="17" width="12" height="12" fill="#00a4ef"/>`),
+  youtube: svg32(`<rect x="1" y="6" width="30" height="20" rx="6" fill="#ff0000"/><path d="M13 11 L21 16 L13 21Z" fill="#fff"/>`),
+  google: svg32(`<path d="M16 3 A13 13 0 1 0 29 16 H16" fill="none" stroke="#4285f4" stroke-width="5.5"/><path d="M5.5 8.5 A13 13 0 0 1 25 6.5" fill="none" stroke="#ea4335" stroke-width="5.5"/><path d="M4.2 21 A13 13 0 0 1 3.3 12" fill="none" stroke="#fbbc05" stroke-width="5.5"/><path d="M24 26.5 A13 13 0 0 1 5 21.5" fill="none" stroke="#34a853" stroke-width="5.5"/>`),
+  github: svg32(`<circle cx="16" cy="16" r="15" fill="#0d1117"/><path d="M10 25 V21 Q7 21 7 17 Q7 13 9.5 12 L9 8 L12.5 10 Q16 9 19.5 10 L23 8 L22.5 12 Q25 13 25 17 Q25 21 22 21 V25" fill="#fff"/>`),
+  oldsite: `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">${["..aaaa..", ".abbbba.", "abccccba", "abcddcba", "abcddcba", "abccccba", ".abbbba.", "..aaaa.."].flatMap((r, y) => [...r].map((ch, x) => ch === "." ? "" : `<rect x="${x * 2}" y="${y * 2}" width="2" height="2" fill="${{ a: "#2b4a8a", b: "#4f7fd0", c: "#f2c14e", d: "#c0392b" }[ch]}"/>`)).join("")}</svg>`,
+};
+const P3D = ["#d15c56", "#f6a65d", "#b09733", "#b3d587", "#429a6c", "#67c6cb", "#4c88d3", "#beafef", "#a45b9f", "#f183a7"];
+const P3L = ["#a82d2e", "#ce7c22", "#867003", "#89ac58", "#027347", "#279ea4", "#1d60ad", "#9786c9", "#7e3179", "#c8577f"];
+const INKD = [1, 0, 0, 0, 1, 0, 1, 0, 1, 0];
+const INKL = [1, 1, 1, 0, 1, 1, 1, 1, 1, 1];
+const r6apps = [
+  { name: "Google Chrome", exe: "chrome.exe", c: 6, icon: "chrome", v: "18.7 MB", on: true },
+  { name: "Steam Client WebHelper", exe: "steamwebhelper.exe", c: 4, icon: "steam", v: "2.0 MB" },
+  { name: "Claude", exe: "claude.exe", c: 1, icon: "claude", v: "340 KB" },
+  { name: "Discord", exe: "discord.exe", c: 7, icon: "discord", v: "120 KB" },
+  { name: "Host Process for Windows Services", exe: "svchost.exe", c: 5, icon: "winupdate", v: "90 KB" },
+  { name: "Process 18244", exe: "", c: 0, icon: null, v: "14 KB" },
+  { name: "Unknown app", exe: "", c: null, icon: null, v: "6 KB" },
+];
+const r6hosts = [
+  { svc: "YouTube", host: "rr3---sn-5hne6nzk.googlevideo.com", c: 0, icon: "youtube", v: "12.1 MB" },
+  { svc: "Google", host: "www.google.com", c: 6, icon: "google", v: "3.9 MB" },
+  { svc: "GitHub", host: "avatars.githubusercontent.com", c: 9, icon: "github", v: "1.6 MB" },
+  { svc: "old-site.be", host: "www.old-site.be", c: 2, icon: "oldsite", v: "410 KB" },
+  { svc: "cdn77.org", host: "1592484717.rsc.cdn77.org", c: 3, icon: null, v: "88 KB" },
+];
+function r6tile(v, item, light, sm, isApp) {
+  const pal = light ? P3L : P3D, inks = light ? INKL : INKD;
+  const k = item.c === null ? "#7b808a" : pal[item.c];
+  const ink = item.c === null || inks[item.c] ? "#fff" : "#1a1206";
+  const label = (item.name || item.svc)[0].toUpperCase();
+  const cls = `ic${sm ? " sm" : ""}`;
+  const letter = extra => `<span class="${cls} let ${extra}" style="background:${k};color:${ink};--k:${k}">${item.c === null ? "?" : label}</span>`;
+  const colourLink = isApp;
+  if (v === "I1") {
+    return item.icon ? `<span class="${cls}">${ICONS[item.icon]}</span>` : letter("");
+  }
+  if (v === "I2") {
+    const u = colourLink ? " under" : "";
+    return item.icon ? `<span class="${cls} plate${u}" style="--k:${k}">${ICONS[item.icon]}</span>` : letter(u);
+  }
+  if (v === "I3") {
+    const r = colourLink ? " ring" : "";
+    return item.icon ? `<span class="${cls} plate${r}" style="--k:${k}">${ICONS[item.icon]}</span>` : letter("");
+  }
+  const edge = colourLink ? k : (light ? "#c9bfae" : "#8b7a62");
+  const n = sm ? 18 : 22;
+  const frame = `<svg class="frame" viewBox="0 0 ${n} ${n}"><rect width="${n}" height="${n}" fill="${edge}"/><rect x="0.5" y="0.5" width="${n - 1}" height="${n - 1}" fill="none" stroke="var(--rowbg)" stroke-width="1.6" stroke-dasharray="0 3" stroke-linecap="round"/></svg>`;
+  const face = item.icon ? ICONS[item.icon] : `<b style="font:700 ${sm ? 8 : 10}px var(--ui);color:${ink}">${item.c === null ? "?" : label}</b>`;
+  return `<span class="${cls} stamp6">${frame}<span class="face"${item.icon ? "" : ` style="background:${k}"`}>${face}</span></span>`;
+}
+function r6win(v, light) {
+  const pal = light ? P3L : P3D;
+  const legend = r6apps.slice(0, 4).map(a => sw(pal[a.c], a.name.split(" ")[a.name.startsWith("Google") ? 1 : 0])).join("") + sw("#7b808a", "other");
+  const apps = r6apps.map(a => `<div class="approw${a.on ? " on" : ""}">${r6tile(v, a, light, false, true)}
+    <span class="ell"><b>${v === "I1" ? `<i class="dot" style="background:${a.c === null ? "#7b808a" : pal[a.c]}"></i>` : ""}${a.name}</b> <span class="mute num" style="font-size:11px">${a.exe}</span></span>
+    <span class="num in" style="font-size:12px">${a.v}</span></div>`).join("");
+  const hosts = r6hosts.map(h => `<div class="hrow">${r6tile(v, h, light, true, false)}
+    <div class="svc ell"><b class="ell">${h.svc}</b><span class="ell">${h.host}</span></div><div class="num r in">${h.v}</div></div>`).join("");
+  return `<div class="win r6${light ? " light" : ""}"><div class="graphlegend" style="position:static;padding:8px 12px;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line)">${legend}</div>
+    <div class="listhead">apps</div>${apps}<div class="listhead">Google Chrome is talking to</div>${hosts}</div>`;
+}
+const r6vars = [
+  { code: "I1", name: "Bare", note: "Icons as they are, no plate. The colour link moves to a legend-style swatch before the name. The lightest look, but near-black icons (Steam, GitHub) disappear in the dark theme, and the app's colour is just a small dot." },
+  { code: "I2", name: "Sticker", note: "Every icon on a paper plate, like a sticker on a parcel, so dark icons read in both themes. A colour strip under the tile keeps the link to the band. Busy: the strips stack up row after row." },
+  { code: "I3", name: "Ring", pick: true, note: "The same paper plate, with a 2 px ring in the app's colour: the colour stays on the tile, where it is today, so the link to the bands holds, and dark icons still read. Host plates have no ring. Letter tiles stay as they are." },
+  { code: "I4", name: "Stamp", note: "The icon is a postage stamp: a perforated edge in the app's colour (kraft on hosts). The most Parcel, but at 18–22 px the perforation turns to noise, and hosts already have country stamps." },
+];
+document.getElementById("R6").innerHTML = r6vars.map(x => `<div class="opt"><h4><span class="code">${x.code}</span>${x.name}${x.pick ? ' <span class="pickbadge">CLAUDE\'S PICK</span>' : ""}</h4>
+  ${r6win(x.code, false)}<div style="height:10px"></div>${r6win(x.code, true)}<p>${x.note}</p></div>`).join("");
+
+// -- R7
+const R7STEPS = ["Service", "Npcap", "Location", "Ready"];
+const shield = `<svg width="11" height="12" viewBox="0 0 11 12" style="vertical-align:-1px;margin-right:5px"><path d="M5.5 1 10 2.6v3.2c0 2.6-1.9 4.6-4.5 5.2C2.9 10.4 1 8.4 1 5.8V2.6z" fill="#3b82f6" stroke="#1a1206" stroke-width=".6"/><path d="M5.5 1v10C2.9 10.4 1 8.4 1 5.8V2.6z" fill="#facc15"/></svg>`;
+// st: per step "ready" (already in place, skipped), "done", "skipped" or "" (to do)
+function rail(st, on) {
+  return `<div class="rail">${R7STEPS.map((s, i) => {
+    const k = st[i] || "";
+    const cls = i === on ? "on" : k === "ready" ? "ready" : k === "done" ? "done" : "";
+    const n = k === "done" || k === "ready" ? "✓" : i === 3 ? "★" : i + 1;
+    const tag = k === "ready" ? '<span class="stamp">READY</span>' : k === "skipped" ? '<span class="stamp" style="color:var(--mute);border-color:var(--mute)">LATER</span>' : "";
+    return `<div class="rstep ${cls}"><span class="n">${n}</span><span>${s}</span>${tag}</div>`;
+  }).join("")}<div class="spacer"></div><span class="note" style="padding:0 7px">first run</span></div>`;
+}
+const pillsFor = (svc, npcap) => svc ? [["", "service"], [npcap ? "" : "warn", npcap ? "npcap" : "etw only"]] : [["bad", "no service"]];
+function w1(st, on, main, svc = true, npcap = false) {
+  return titlebar(null, pillsFor(svc, npcap)) + `<div class="r7">${rail(st, on)}<div class="main">${main}</div></div>`;
+}
+const npcapIntro = `<h3>Npcap</h3><p>Adds exact packet counts and the names of most hosts. Without it Parcel uses Windows' own events: bytes per app still work.</p>
+  <p>Parcel downloads the official installer from npcap.com and opens it. Npcap is free on up to 5 PCs.</p>`;
+const svcIntro = `<h3>Capture service</h3><p>Parcel records in a small Windows service, so history keeps going with this window closed.</p><p>Installing it needs administrator rights, once.</p>`;
+const geoIntro = `<h3>Location data</h3><p>Countries, cities and networks come from DB-IP Lite. The service downloads it and updates it each month.</p>`;
+const doneMain = (rows) => `<h3>Parcel is ready</h3><p>Everything is recording, even with this window closed.</p>
+  ${rows.map(([a, b, k]) => `<div class="sumrow"><span>${a}</span><span class="stamp" style="${k ? "color:var(--mute);border-color:var(--mute)" : ""}">${b}</span></div>`).join("")}
+  <div class="acts" style="margin-top:auto"><div class="spacer"></div><span class="btn">Open Parcel</span></div>`;
+
+document.getElementById("W1").innerHTML = w1(["ready"], 1, npcapIntro +
+  `<div class="acts"><span class="btn">Install Npcap</span><span class="btn ghost">Later</span></div>`);
+document.getElementById("W2").innerHTML = titlebar(null, pillsFor(true, false)) +
+  `<div class="center" style="height:292px;padding:16px"><div class="r7card"><div class="dots"><i class="on"></i><i></i><span style="margin-left:6px">step 1 of 2</span></div>${npcapIntro}
+  <div style="display:flex;gap:8px;margin-top:14px"><span class="btn">Install Npcap</span><span class="btn ghost">Later</span></div></div></div>`;
+document.getElementById("W3").innerHTML = titlebar(TABS, pillsFor(true, false)) +
+  kpis([["download", "4.1", "MB/s", "in"], ["upload", "96", "KB/s", "out"], ["packets / min", "n/a", "", ""]]) + appLegend +
+  byAppGraph(408, 200, r3data, { scale: "own", quiet: true }) +
+  `<div class="sheet" style="background:#0006"><div class="panel" style="width:250px;display:flex;flex-direction:column"><div class="dots"><i class="on"></i><i></i><span style="margin-left:6px">setup · 1 of 2</span></div>${npcapIntro}
+  <div style="display:flex;gap:8px;margin-top:auto"><span class="btn">Install Npcap</span><span class="btn ghost">Later</span></div></div></div>`;
+
+const w1states = [
+  ["Service needed", w1([], 0, svcIntro + `<div class="acts"><span class="btn">${shield}Install service</span><span class="note">Windows asks for permission</span></div>`, false)],
+  ["Service installing", w1([], 0, svcIntro + `<p style="color:var(--ink)"><span class="spin"></span>Waiting for Windows' permission…</p><div class="acts"><span class="btn" style="opacity:.4">${shield}Install service</span></div>`, false)],
+  ["Permission declined", w1([], 0, svcIntro + `<div class="errline">Windows' permission was declined. Parcel can't record without the service.</div><div class="acts"><span class="btn">${shield}Try again</span></div>`, false)],
+  ["Npcap needed", w1(["done"], 1, npcapIntro + `<div class="acts"><span class="btn">Install Npcap</span><span class="btn ghost">Later</span></div>`)],
+  ["Npcap downloading", w1(["done"], 1, npcapIntro + `<div class="prog"><b style="width:64%"></b></div><span class="note num">npcap-1.90.exe · 64%</span><div class="acts"><span class="btn ghost">Cancel</span></div>`)],
+  ["Npcap installer open", w1(["done"], 1, `<h3>Npcap</h3><p>Finish the Npcap installer in its own window. Its default options are right for Parcel.</p>
+    <p style="color:var(--ink)"><span class="spin"></span>Waiting for Npcap…</p><div class="acts"><span class="btn ghost">Later</span><span class="note">closed it by mistake? <u>Open again</u></span></div>`)],
+  ["Location downloading", w1(["done", "done"], 2, geoIntro + `<div class="prog"><b style="width:40%"></b></div><span class="note num">DB-IP Lite, November 2026 · 52 of 130 MB</span>
+    <p style="margin-top:8px">It keeps downloading in the background. Hosts get their country when it lands.</p><div class="acts"><div class="spacer"></div><span class="btn">Continue</span></div>`, true, true)],
+  ["Location failed", w1(["done", "skipped"], 2, geoIntro + `<div class="errline">Couldn't reach download.db-ip.com. Parcel tries again every day; until then hosts show without a country.</div>
+    <div class="acts"><span class="btn ghost">Try again</span><div class="spacer"></div><span class="btn">Continue</span></div>`)],
+  ["Ready", w1(["done", "skipped", "done"], 3, doneMain([["Capture service", "INSTALLED"], ["Npcap", "LATER", 1], ["Location data", "NOV 2026"]]))],
+];
+document.getElementById("W1states").innerHTML = w1states.map(([t, h]) => `<div class="opt"><h4>${t}</h4><div class="win">${h}</div></div>`).join("") +
+  `<div class="opt"><h4>Npcap needed, light</h4><div class="win light">${w1(["done"], 1, npcapIntro + `<div class="acts"><span class="btn">Install Npcap</span><span class="btn ghost">Later</span></div>`)}</div></div>`;
+
+const bannerHome = b => titlebar(TABS, pillsFor(true, false)) + b +
+  kpis([["download", "4.1", "MB/s", "in"], ["upload", "96", "KB/s", "out"], ["packets / min", "n/a", "", ""]]) + appLegend + byAppGraph(620, 130, r3data, { scale: "own", quiet: true });
+document.getElementById("B1").innerHTML = bannerHome(`<div class="banner">Running on ETW only. Bytes per app work; packet counts and most hostnames need Npcap.<div class="spacer"></div><span class="btn">Install Npcap</span><span class="btn ghost">Why?</span></div>`);
+document.getElementById("B1b").innerHTML = bannerHome(`<div class="banner"><span class="spin"></span>Finish the Npcap installer in its own window. Parcel switches over when it's done.<div class="spacer"></div><span class="btn ghost" style="color:#f3dca0;border-color:#4d4120">Open again</span></div>`);
 </script>
 </body>
 </html>

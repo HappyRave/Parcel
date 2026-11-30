@@ -16,7 +16,7 @@ pub const LOCAL_NETWORK: &str = "Local network";
 pub struct Named {
     /// Lowercase, without a trailing dot.
     pub host: String,
-    /// Registered domain (`googlevideo.com`), for the favicon.
+    /// Registered domain (`googlevideo.com`).
     pub domain: Option<String>,
     /// The brand (`YouTube`), else the registered domain.
     pub service: Option<String>,
@@ -26,6 +26,8 @@ pub struct Named {
 pub struct Naming {
     brands: HashMap<String, String>,
     networks: HashMap<String, String>,
+    /// Brand → its home domain, the first one listed.
+    homes: HashMap<String, String>,
 }
 
 fn invert(json: &str) -> HashMap<String, String> {
@@ -37,11 +39,21 @@ fn invert(json: &str) -> HashMap<String, String> {
         .collect()
 }
 
+fn homes(json: &str) -> HashMap<String, String> {
+    let table: BTreeMap<String, Vec<String>> =
+        serde_json::from_str(json).expect("brand tables are valid (checked by tests)");
+    table
+        .into_iter()
+        .filter_map(|(brand, domains)| Some((brand, domains.into_iter().next()?)))
+        .collect()
+}
+
 impl Default for Naming {
     fn default() -> Self {
         Self {
             brands: invert(BRANDS),
             networks: invert(NETWORKS),
+            homes: homes(BRANDS),
         }
     }
 }
@@ -84,6 +96,16 @@ impl Naming {
             domain,
             service,
         }
+    }
+
+    /// The domain whose favicon stands for a service: a brand's home domain, else the service
+    /// itself when it is a registered domain. `None` for network names and the local network.
+    #[must_use]
+    pub fn icon_domain(&self, service: &str) -> Option<String> {
+        if let Some(home) = self.homes.get(service) {
+            return Some(home.clone());
+        }
+        (psl::domain_str(service) == Some(service)).then(|| service.to_owned())
     }
 
     /// The service of an address with no hostname: "Local network" for LAN-side addresses, else
@@ -140,6 +162,19 @@ mod tests {
     #[test]
     fn single_labels_have_no_domain() {
         assert_eq!(Naming::default().name("localhost").domain, None);
+    }
+
+    #[test]
+    fn icons_come_from_the_brand_home_else_the_domain() {
+        let naming = Naming::default();
+        let icon = |s: &str| naming.icon_domain(s);
+        assert_eq!(icon("YouTube").as_deref(), Some("youtube.com"));
+        assert_eq!(icon("Steam").as_deref(), Some("steampowered.com"));
+        assert_eq!(icon("Amazon").as_deref(), Some("amazon.com"));
+        assert_eq!(icon("example.co.uk").as_deref(), Some("example.co.uk"));
+        assert_eq!(icon(LOCAL_NETWORK), None);
+        assert_eq!(icon("Some Network"), None);
+        assert_eq!(icon("203.0.113.7"), None);
     }
 
     #[test]
@@ -223,6 +258,10 @@ mod tests {
         for (brand, domains) in &table {
             assert!(!brand.trim().is_empty());
             assert!(!domains.is_empty(), "{brand} has no domains");
+            assert!(
+                domains[1..].is_sorted(),
+                "{brand}: the home domain comes first, then the rest sorted"
+            );
             for d in domains {
                 assert!(seen.insert(d.as_str()), "{d} is listed twice");
                 assert!(

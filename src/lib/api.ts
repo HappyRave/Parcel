@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
@@ -21,7 +21,7 @@ export interface HostRate {
   host: string;
   /** Brand ("YouTube"), else the registered domain, else (bare IP) the network's owner. */
   service: string | null;
-  /** Registered domain, for the favicon. */
+  /** Registered domain (the favicon comes from the service's home domain instead). */
   domain: string | null;
   /** ISO 3166-1 alpha-2. */
   country: string | null;
@@ -150,8 +150,39 @@ export interface Status {
   geoChecking: boolean;
   /** Why the last DB-IP check failed. */
   geoError: string | null;
+  /** The DB-IP download under way, compressed bytes; total 0 when unknown. */
+  geoProgress: Progress;
   /** History database on disk, write-ahead log included. */
   historyBytes: number;
+  npcap: { running: boolean; progress: Progress; installer: string | null; error: string | null };
+}
+
+export interface Progress {
+  done: number;
+  total: number;
+}
+
+/** What a busy setup step is doing. */
+export type Phase = "permission" | "download" | "installer" | "starting";
+
+/** One step of the first-run wizard. */
+export type Step =
+  | { state: "ready" }
+  | { state: "needed"; error: string | null }
+  | { state: "busy"; phase: Phase; done: number; total: number }
+  | { state: "unknown" };
+
+export type StepKey = "service" | "npcap" | "geo";
+
+/** The first-run wizard's state (R7 W1), built by the Rust side. */
+export interface SetupView {
+  /** First launch, and something to do. */
+  wizard: boolean;
+  service: Step;
+  npcap: Step;
+  geo: Step;
+  /** "YYYY-MM" of the location data in use. */
+  geoMonth: string | null;
 }
 
 export type Theme = "system" | "dark" | "light";
@@ -175,12 +206,21 @@ export interface Commands {
   clear_history: () => Status;
   get_settings: () => Settings;
   set_settings: (args: { settings: Settings }) => void;
+  setup_view: () => SetupView;
+  finish_setup: () => void;
+  install_service: () => void;
+  install_npcap: () => void;
 }
 
 /** The CSS colour for a palette index. */
 export const paint = (color: number | null) => (color === null ? "var(--other)" : `var(--c${color})`);
 /** A tile's letter colour on `paint(color)`: white unless the theme sets `--cN-ink`. */
 export const ink = (color: number | null) => (color === null ? "#fff" : `var(--c${color}-ink, #fff)`);
+
+/** The exe's own icon, for apps with a real path (not System or Unknown app). */
+export const appIcon = (path: string) => (path.includes("\\") ? convertFileSrc(`app/${path}`, "icon") : null);
+/** The favicon of a host's service, fetched by the service; a miss is retried later. */
+export const siteIcon = (service: string | null) => (service ? convertFileSrc(`site/${service}`, "icon") : null);
 
 export const serviceState = () => invoke<ServiceState>("service_state");
 
@@ -210,7 +250,19 @@ export const getSettings = () => invoke<Settings>("get_settings");
 /** Saves the settings; every window hears it as `settings`. */
 export const setSettings = (settings: Settings) => invoke<void>("set_settings", { settings });
 
-export const onSettings = (cb: (settings: Settings) => void): Promise<UnlistenFn> =>
+/** The first-run wizard's steps; poll it while the wizard is open. */
+export const setupView = () => invoke<SetupView>("setup_view");
+
+/** First run is over: no wizard on later launches. */
+export const finishSetup = () => invoke<void>("finish_setup");
+
+/** Installs or repairs the service (one UAC prompt); `setupView` follows it. */
+export const installService = () => invoke<void>("install_service");
+
+/** Downloads Npcap's installer and opens it; `setupView` follows it. */
+export const installNpcap = () => invoke<void>("install_npcap");
+
+export const onSettings =(cb: (settings: Settings) => void): Promise<UnlistenFn> =>
   listen<Settings>("settings", (e) => cb(e.payload));
 
 /** Opens DB-IP's site, the attribution its licence asks for. */

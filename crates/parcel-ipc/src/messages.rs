@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Bumped on any breaking change to the messages below.
-pub const PROTOCOL: u32 = 9;
+pub const PROTOCOL: u32 = 11;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -63,6 +63,11 @@ pub enum Request {
     UpdateGeo,
     /// Deletes all recorded history, then answers with the status.
     ClearHistory,
+    /// The cached favicon of a host's service (`YouTube`, `example.com`); a miss queues a fetch.
+    Icon { service: String },
+    /// Starts downloading the Npcap installer from npcap.com; answered at once with the status
+    /// (`npcap.running` set). Poll `Status` until `npcap.installer` or `npcap.error` is set.
+    FetchNpcap,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,9 +86,22 @@ pub enum Reply {
         bins: Vec<Tick>,
     },
     Status(Status),
+    /// `None` when there is no icon (yet).
+    Icon {
+        icon: Option<Icon>,
+    },
     Error {
         message: String,
     },
+}
+
+/// An image file as the site served it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Icon {
+    /// `image/png`, `image/svg+xml`, ...
+    pub mime: String,
+    /// The file, base64.
+    pub data: String,
 }
 
 /// One local calendar day's traffic per app.
@@ -105,8 +123,29 @@ pub struct Status {
     pub geo_checking: bool,
     /// Why the last DB-IP check failed.
     pub geo_error: Option<String>,
+    /// The DB-IP download in progress: compressed bytes so far and in all (0 when unknown).
+    pub geo_progress: Progress,
     /// Size of the history database on disk, write-ahead log included.
     pub history_bytes: u64,
+    pub npcap: NpcapFetch,
+}
+
+/// Bytes of a download.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Progress {
+    pub done: u64,
+    pub total: u64,
+}
+
+/// The Npcap installer download.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NpcapFetch {
+    pub running: bool,
+    pub progress: Progress,
+    /// The downloaded installer, its signature checked.
+    pub installer: Option<String>,
+    pub error: Option<String>,
 }
 
 /// Traffic over one second, in bytes. (`AppRate` and `HostRate` also carry history totals.)
@@ -142,7 +181,7 @@ pub struct HostRate {
     pub host: String,
     /// Brand (`YouTube`), else the registered domain, else (bare IP) the network's owner.
     pub service: Option<String>,
-    /// Registered domain, for the favicon.
+    /// Registered domain (the favicon comes from the service's home domain instead).
     pub domain: Option<String>,
     /// ISO 3166-1 alpha-2 country code.
     pub country: Option<String>,

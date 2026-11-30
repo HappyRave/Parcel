@@ -1,20 +1,27 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use base64::Engine as _;
 use parcel_ipc::frame::Error;
 use parcel_ipc::messages::{AppRate, Capture, Reply, Request, Status};
 use parcel_ipc::pipe::{Connection, PIPE_NAME, Requester};
+use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::history::HistoryView;
 use crate::live::{Live, Range, local_midnight};
 use crate::settings::Settings;
+use crate::setup::Setup;
 
+mod elevate;
 mod history;
+mod icons;
 mod live;
 mod settings;
+mod setup;
 
 /// The settings sheet's choices and where they're saved.
 struct Prefs {
@@ -202,6 +209,114 @@ async fn refresh_range(app: &AppHandle, requester: &Requester) -> Result<(), Err
     Ok(())
 }
 
+/// Icons served on `icon://`, kept for the app's lifetime: exe icons drawn once per path (`None`
+/// when the exe has none), site icons once the service has one.
+#[derive(Default)]
+struct IconCache {
+    apps: Mutex<HashMap<String, Option<Icon>>>,
+    sites: Mutex<HashMap<String, Icon>>,
+}
+
+/// An image and its MIME type.
+type Icon = (String, Vec<u8>);
+
+/// `icon://localhost/app/<exe path>` or `.../site/<service>`, the key percent-encoded.
+async fn icon(app: &AppHandle, uri_path: &str) -> Option<Icon> {
+    let Ok(decoded) = percent_decode_str(uri_path.trim_start_matches('/')).decode_utf8() else {
+        eprintln!("icon: bad path {uri_path}");
+        return None;
+    };
+    let Some((kind, key)) = decoded.split_once('/') else {
+        eprintln!("icon: bad path {decoded}");
+        return None;
+    };
+    let cache = app.state::<IconCache>();
+    match kind {
+        "app" => {
+            if let Some(found) = cache.apps.lock().expect("icon lock").get(key) {
+                return found.clone();
+            }
+            let path = key.to_owned();
+            let drawn = tauri::async_runtime::spawn_blocking(move || {
+                icons::exe_icon(&path, icons::APP_ICON_SIZE)
+            })
+            .await;
+            let found = match drawn {
+                Ok(Ok(png)) => Some(("image/png".to_owned(), png)),
+                Ok(Err(e)) => {
+                    eprintln!("app icon: {e}");
+                    None
+                }
+                Err(e) => {
+                    eprintln!("app icon {key}: {e}");
+                    None
+                }
+            };
+            cache
+                .apps
+                .lock()
+                .expect("icon lock")
+                .insert(key.to_owned(), found.clone());
+            found
+        }
+        "site" => {
+            if let Some(found) = cache.sites.lock().expect("icon lock").get(key) {
+                return Some(found.clone());
+            }
+            let request = Request::Icon {
+                service: key.to_owned(),
+            };
+            let reply = requester(&app.state::<Link>()).ok()?.request(request).await;
+            let found = match reply {
+                Ok(Reply::Icon { icon: Some(icon) }) => {
+                    match base64::engine::general_purpose::STANDARD.decode(&icon.data) {
+                        Ok(bytes) => (icon.mime, bytes),
+                        Err(e) => {
+                            eprintln!("site icon {key}: {e}");
+                            return None;
+                        }
+                    }
+                }
+                Ok(Reply::Icon { icon: None }) => return None,
+                Ok(other) => {
+                    eprintln!("site icon {key}: unexpected reply {other:?}");
+                    return None;
+                }
+                Err(e) => {
+                    eprintln!("site icon {key}: {e}");
+                    return None;
+                }
+            };
+            cache
+                .sites
+                .lock()
+                .expect("icon lock")
+                .insert(key.to_owned(), found.clone());
+            Some(found)
+        }
+        _ => {
+            eprintln!("icon: unknown kind {kind}");
+            None
+        }
+    }
+}
+
+/// A miss is a 404 the webview won't cache, so the tile can ask again later.
+fn icon_response(found: Option<Icon>) -> tauri::http::Response<Vec<u8>> {
+    let builder = tauri::http::Response::builder();
+    match found {
+        Some((mime, bytes)) => builder
+            .header(tauri::http::header::CONTENT_TYPE, mime)
+            .header(tauri::http::header::CACHE_CONTROL, "max-age=86400")
+            .body(bytes),
+        None => builder
+            .status(404)
+            .header(tauri::http::header::CACHE_CONTROL, "no-store")
+            .body(Vec::new()),
+    }
+    .expect("static headers are valid")
+}
+
 fn emit_live(app: &AppHandle) {
     let view = app.state::<Link>().live.lock().expect("live lock").view();
     if let Err(e) = app.emit("live", view) {
@@ -342,13 +457,23 @@ async fn keep_linked(app: AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .register_asynchronous_uri_scheme_protocol("icon", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            let path = request.uri().path().to_owned();
+            tauri::async_runtime::spawn(async move {
+                responder.respond(icon_response(icon(&app, &path).await));
+            });
+        })
+        .manage(IconCache::default())
         .manage(Link {
             state: Mutex::new(ServiceState::Connecting),
             requester: Mutex::new(None),
             live: Mutex::new(Live::default()),
         })
         .setup(|app| {
-            let path = app.path().app_config_dir()?.join("settings.json");
+            let config = app.path().app_config_dir()?;
+            app.manage(Setup::new(&config));
+            let path = config.join("settings.json");
             let settings = Settings::load(&path).unwrap_or_else(|e| {
                 eprintln!("settings: {e}; using the defaults");
                 Settings::default()
@@ -370,7 +495,11 @@ pub fn run() {
             update_geo,
             clear_history,
             get_settings,
-            set_settings
+            set_settings,
+            setup::setup_view,
+            setup::finish_setup,
+            setup::install_service,
+            setup::install_npcap
         ])
         .run(tauri::generate_context!())
         .expect("error while running Parcel");
