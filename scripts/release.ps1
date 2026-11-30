@@ -40,7 +40,7 @@ try {
         throw "Version must look like 1.2.3, got '$Version'"
     }
     $current = [string](Read-Text "src-tauri/tauri.conf.json" | ConvertFrom-Json).version
-    $previousTag = git describe --tags --abbrev=0 --match "v*" 2>$null
+    $previousTag = git tag --list "v*" --sort=-v:refname | Select-Object -First 1
     if ($previousTag) {
         if ([version]$Version -le [version]$current) {
             throw "Version $Version is not newer than the current $current"
