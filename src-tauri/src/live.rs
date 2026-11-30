@@ -1,6 +1,6 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
-use parcel_ipc::messages::{AppRate, Tick};
+use parcel_ipc::messages::{AppRate, HostRate, Tick};
 use serde::{Deserialize, Serialize};
 
 /// Seconds in the Live window (graph, app and host totals).
@@ -174,6 +174,32 @@ pub(crate) fn spread_colors(apps: &mut [AppRow], top: &[usize]) {
     }
 }
 
+/// Stable + K2-spread palette colours for `(path, down, up)` apps, matching the Live tab.
+pub(crate) fn app_colors<'a>(
+    apps: impl IntoIterator<Item = (&'a str, u64, u64)>,
+) -> HashMap<String, Option<u8>> {
+    let mut rows: Vec<AppRow> = apps
+        .into_iter()
+        .map(|(path, down, up)| AppRow {
+            path: path.to_owned(),
+            name: path.to_owned(),
+            exe: String::new(),
+            color: color_of(path),
+            down,
+            up,
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        b.down
+            .cmp(&a.down)
+            .then(b.up.cmp(&a.up))
+            .then(a.path.cmp(&b.path))
+    });
+    let top = banded(&rows);
+    spread_colors(&mut rows, &top);
+    rows.into_iter().map(|r| (r.path, r.color)).collect()
+}
+
 /// Local midnight before `now_ms`, for a UTC offset in seconds.
 #[must_use]
 pub fn local_midnight(now_ms: u64, offset: i64) -> u64 {
@@ -235,6 +261,38 @@ impl Live {
         }
         self.history = bins;
         self.history_as_of = as_of;
+    }
+
+    /// Live `(down, up)` bytes in the newest tick.
+    #[must_use]
+    pub fn current_rates(&self) -> (u64, u64) {
+        self.ticks.back().map_or((0, 0), |t| (t.down, t.up))
+    }
+
+    /// Merged app/host totals over the newest `seconds` ticks, busiest first.
+    #[must_use]
+    pub fn recent_usage(&self, seconds: usize) -> Vec<AppRate> {
+        let skip = self.ticks.len().saturating_sub(seconds);
+        merge_ticks(self.ticks.iter().skip(skip))
+    }
+
+    /// Merged app/host totals from live ticks newer than `as_of`.
+    #[must_use]
+    pub fn ticks_after(&self, as_of: u64) -> Vec<AppRate> {
+        merge_ticks(self.ticks.iter().filter(|t| t.at > as_of))
+    }
+
+    /// Hostnames with traffic in the newest `seconds` ticks.
+    #[must_use]
+    pub fn active_hosts(&self, seconds: usize) -> HashSet<String> {
+        let skip = self.ticks.len().saturating_sub(seconds);
+        self.ticks
+            .iter()
+            .skip(skip)
+            .flat_map(|t| t.apps.iter())
+            .flat_map(|a| a.hosts.iter())
+            .map(|h| h.host.clone())
+            .collect()
     }
 
     /// Adds a tick; one already seen (same or older `at`) is skipped.
@@ -395,6 +453,114 @@ impl Live {
             hosts_now: hosts.len(),
         }
     }
+}
+
+/// Merges `ticks` into per-app and per-host totals, busiest first.
+pub(crate) fn merge_ticks<'a>(ticks: impl IntoIterator<Item = &'a Tick>) -> Vec<AppRate> {
+    let mut apps: HashMap<String, (AppRate, HashMap<String, HostRate>)> = HashMap::new();
+    for tick in ticks {
+        for app in &tick.apps {
+            let (rate, hosts) = apps.entry(app.path.clone()).or_insert_with(|| {
+                (
+                    AppRate {
+                        path: app.path.clone(),
+                        name: app.name.clone(),
+                        ..AppRate::default()
+                    },
+                    HashMap::new(),
+                )
+            });
+            rate.name.clone_from(&app.name);
+            rate.down += app.down;
+            rate.up += app.up;
+            rate.packets_down += app.packets_down;
+            rate.packets_up += app.packets_up;
+            for h in &app.hosts {
+                match hosts.get_mut(&h.host) {
+                    Some(x) => {
+                        let (down, up, pd, pu, lat, lon) =
+                            (x.down, x.up, x.packets_down, x.packets_up, x.lat, x.lon);
+                        x.clone_from(h);
+                        x.lat = h.lat.or(lat);
+                        x.lon = h.lon.or(lon);
+                        x.down += down;
+                        x.up += up;
+                        x.packets_down += pd;
+                        x.packets_up += pu;
+                    }
+                    None => {
+                        hosts.insert(h.host.clone(), h.clone());
+                    }
+                }
+            }
+        }
+    }
+    let mut out: Vec<AppRate> = apps
+        .into_values()
+        .map(|(mut rate, hosts)| {
+            rate.hosts = hosts.into_values().collect();
+            rate.hosts.sort_by(|a, b| {
+                (b.down + b.up)
+                    .cmp(&(a.down + a.up))
+                    .then(a.host.cmp(&b.host))
+            });
+            rate
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        (b.down + b.up)
+            .cmp(&(a.down + a.up))
+            .then(a.name.cmp(&b.name))
+    });
+    out
+}
+
+/// Merges `more` into `base`, used to overlay live seconds on top of SQLite range usage.
+pub(crate) fn merge_usage(base: &mut Vec<AppRate>, more: Vec<AppRate>) {
+    let mut index: HashMap<String, usize> = base
+        .iter()
+        .enumerate()
+        .map(|(i, a)| (a.path.clone(), i))
+        .collect();
+    for app in more {
+        if let Some(&i) = index.get(&app.path) {
+            let target = &mut base[i];
+            target.name = app.name;
+            target.down += app.down;
+            target.up += app.up;
+            target.packets_down += app.packets_down;
+            target.packets_up += app.packets_up;
+            for h in app.hosts {
+                match target.hosts.iter_mut().find(|x| x.host == h.host) {
+                    Some(x) => {
+                        let (down, up, pd, pu, lat, lon) =
+                            (x.down, x.up, x.packets_down, x.packets_up, x.lat, x.lon);
+                        x.clone_from(&h);
+                        x.lat = h.lat.or(lat);
+                        x.lon = h.lon.or(lon);
+                        x.down += down;
+                        x.up += up;
+                        x.packets_down += pd;
+                        x.packets_up += pu;
+                    }
+                    None => target.hosts.push(h),
+                }
+            }
+            target.hosts.sort_by(|a, b| {
+                (b.down + b.up)
+                    .cmp(&(a.down + a.up))
+                    .then(a.host.cmp(&b.host))
+            });
+        } else {
+            index.insert(app.path.clone(), base.len());
+            base.push(app);
+        }
+    }
+    base.sort_by(|a, b| {
+        (b.down + b.up)
+            .cmp(&(a.down + a.up))
+            .then(a.name.cmp(&b.name))
+    });
 }
 
 /// The graph over `items` (slot, tick or history bin), as bytes per second: each slot's bytes
@@ -871,5 +1037,25 @@ mod tests {
         assert_eq!(exe_of(r"C:\Windows\System32\curl.exe"), "curl.exe");
         assert_eq!(exe_of("System"), "");
         assert_eq!(exe_of("pid:42"), "");
+    }
+
+    #[test]
+    fn recent_usage_merges_window_and_tracks_active_hosts() {
+        let mut h1 = host("a.com", 10);
+        h1.lat = Some(50.85);
+        h1.lon = Some(4.35);
+        let h2 = host("b.com", 20);
+        let l = live(vec![
+            tick(T, vec![app(r"C:\a.exe", vec![h1.clone()])]),
+            tick(T + 1000, vec![app(r"C:\a.exe", vec![h2])]),
+        ]);
+        let merged = l.recent_usage(WINDOW);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].down, 30);
+        assert_eq!(merged[0].hosts[0].host, "b.com");
+        assert_eq!(merged[0].hosts[1].lat, Some(50.85));
+        assert!(l.active_hosts(1).contains("b.com"));
+        assert!(!l.active_hosts(1).contains("a.com"));
+        assert!(l.active_hosts(2).contains("a.com"));
     }
 }

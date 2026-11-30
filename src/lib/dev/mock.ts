@@ -2,10 +2,15 @@ import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import type {
   AppRate,
+  CityNode,
   Commands,
+  CountryGroup,
   HistoryView,
+  HomeLocation,
   HostRow,
   LiveView,
+  MapHostRow,
+  MapView,
   Phase,
   Range,
   ServiceState,
@@ -17,74 +22,81 @@ import type {
 
 const WINDOW = 300;
 
-type MockHost = Omit<HostRow, "down" | "up" | "packets" | "spark"> & { share: number };
+type MockHost = Omit<HostRow, "down" | "up" | "packets" | "spark"> & {
+  lat: number | null;
+  lon: number | null;
+  share: number;
+};
 
 const host = (
   name: string,
   service: string | null,
   country: string | null,
   city: string | null,
+  lat: number | null,
+  lon: number | null,
   asn: number | null,
   network: string | null,
   color: number | null,
   share: number,
-): MockHost => ({ host: name, service, domain: null, country, city, asn, network, color, share });
+): MockHost => ({ host: name, service, domain: null, country, city, lat, lon, asn, network, color, share });
 
 /** Fake apps: a share of the download / upload, a palette colour, hosts. */
 const APPS = [
   {
     path: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
     name: "Google Chrome",
-    color: 0,
+    color: 6,
     down: 0.62,
     up: 0.45,
     hosts: [
-      host("rr3---sn-5hne6nzk.googlevideo.com", "YouTube", "BE", "Brussels", 15169, "Google LLC", 2, 0.7),
-      host("www.youtube.com", "YouTube", "BE", "Saint-Ghislain", 15169, "Google LLC", 2, 0.12),
-      host("github.githubassets.com", "GitHub", "NL", "Amsterdam", 54113, "Fastly, Inc.", 1, 0.1),
-      host("www.google.com", "Google", "BE", "Saint-Ghislain", 15169, "Google LLC", 0, 0.05),
-      host("151.101.65.140", "Fastly", "US", "San Francisco", 54113, "Fastly, Inc.", 5, 0.03),
+      host("rr3---sn-5hne6nzk.googlevideo.com", "YouTube", "US", "Mountain View", 37.39, -122.08, 15169, "Google LLC", 0, 0.52),
+      host("www.youtube.com", "YouTube", "BE", "Saint-Ghislain", 50.45, 3.82, 15169, "Google LLC", 0, 0.2),
+      host("github.githubassets.com", "GitHub", "NL", "Amsterdam", 52.37, 4.9, 54113, "Fastly, Inc.", 9, 0.15),
+      host("www.google.com", "Google", "BE", "Saint-Ghislain", 50.45, 3.82, 15169, "Google LLC", 6, 0.08),
+      host("151.101.65.140", "Fastly", "US", "San Francisco", 37.77, -122.42, 54113, "Fastly, Inc.", 0, 0.04),
+      host("192.168.1.1", "Local network", null, null, null, null, null, null, null, 0.01),
     ],
   },
   {
     path: "C:\\Program Files (x86)\\Steam\\steam.exe",
     name: "Steam",
-    color: 1,
+    color: 4,
     down: 0.18,
     up: 0.05,
-    hosts: [host("cache4-ams1.steamcontent.com", "Steam", "NL", "Amsterdam", 32590, "Valve Corporation", 1, 1)],
+    hosts: [host("cache4-ams1.steamcontent.com", "Steam", "NL", "Amsterdam", 52.37, 4.9, 32590, "Valve Corporation", 4, 1)],
   },
   {
     path: "C:\\Users\\me\\AppData\\Local\\AnthropicClaude\\claude.exe",
     name: "Claude",
-    color: 2,
+    color: 1,
     down: 0.09,
     up: 0.25,
-    hosts: [host("api.anthropic.com", "Anthropic", "US", "Ashburn", 399358, "Anthropic, PBC", 2, 1)],
+    hosts: [host("api.anthropic.com", "Anthropic", "US", "Ashburn", 39.04, -77.49, 399358, "Anthropic, PBC", 1, 1)],
   },
   {
     path: "C:\\Users\\me\\AppData\\Local\\Discord\\app-1.0\\Discord.exe",
     name: "Discord",
-    color: 3,
+    color: 7,
     down: 0.06,
     up: 0.1,
-    hosts: [host("gateway.discord.gg", "Discord", "US", "San Jose", 13335, "Cloudflare, Inc.", 3, 1)],
+    hosts: [host("gateway.discord.gg", "Discord", "US", "San Jose", 37.34, -121.89, 13335, "Cloudflare, Inc.", 7, 1)],
   },
   {
     path: "C:\\Program Files\\Spotify\\Spotify.exe",
     name: "Spotify",
-    color: 4,
+    color: 2,
     down: 0.03,
     up: 0.07,
-    hosts: [host("audio-ak.spotifycdn.com", "Spotify", "SE", "Stockholm", 16625, "Akamai Technologies", 4, 1)],
+    hosts: [host("audio-ak.spotifycdn.com", "Spotify", "SE", "Stockholm", 59.33, 18.07, 16625, "Akamai Technologies", 2, 1)],
   },
   {
     path: "C:\\Program Files\\Parcel\\parcel-service.exe",
     name: "Parcel",
-    color: 5,
+    color: 3,
     down: 0.02,
     up: 0.08,
-    hosts: [host("www.youtube.com", "YouTube", "BE", "Saint-Ghislain", 15169, "Google LLC", 2, 1)],
+    hosts: [host("www.cloudflare.com", "Cloudflare", "FR", "Paris", 48.86, 2.35, 13335, "Cloudflare, Inc.", 1, 1)],
   },
 ];
 
@@ -121,7 +133,7 @@ export function installMock() {
     ? { state: "offline", reason: "the service isn't running" }
     : { state: "connected", service: "mock service", capture: { npcap: true, etw: true } };
   let selected: string | null = null;
-  let settings: Settings = { theme: "system", graph: "apps", palette: "postal" };
+  let settings: Settings = { theme: "system", graph: "apps", palette: "postal", home: null };
   const status: Status = {
     geoMonth: "2026-11",
     geoChecking: false,
@@ -179,7 +191,7 @@ export function installMock() {
     ];
     const pick = APPS.find((a) => a.path === selected) ?? APPS.find((a) => a.path === rows[0].path)!;
     const k = APPS.indexOf(pick);
-    const hosts = pick.hosts.map(({ share, ...h }) => ({
+    const hosts = pick.hosts.map(({ share, lat: _lat, lon: _lon, ...h }) => ({
       ...h,
       down: Math.round(sum(per[k].down) * share),
       up: Math.round(sum(per[k].up) * share),
@@ -235,6 +247,8 @@ export function installMock() {
       long = r === "5m" ? series : Array.from({ length: BINS[r][1] }, next);
       void emit("live", view());
     },
+    map_view: ({ range: r, appFilter }) => mockMapView(r, appFilter, settings.home, series),
+    home_presets: () => MOCK_HOMES,
     status: () => ({ ...status }),
     update_geo: () => {
       status.geoChecking = true;
@@ -426,4 +440,141 @@ function traffic(down: number, up: number): AppRate[] {
       packetsUp: Math.round((up * a.up * share) / 300),
     })),
   }));
+}
+
+const MOCK_HOMES: HomeLocation[] = [
+  { label: "Brussels", country: "BE", lat: 50.85, lon: 4.35 },
+  { label: "Antwerp", country: "BE", lat: 51.22, lon: 4.4 },
+  { label: "Amsterdam", country: "NL", lat: 52.37, lon: 4.9 },
+  { label: "London", country: "GB", lat: 51.51, lon: -0.13 },
+  { label: "Paris", country: "FR", lat: 48.86, lon: 2.35 },
+  { label: "New York", country: "US", lat: 40.71, lon: -74.01 },
+  { label: "San Francisco", country: "US", lat: 37.77, lon: -122.42 },
+  { label: "Tokyo", country: "JP", lat: 35.68, lon: 139.77 },
+];
+
+const MOCK_COUNTRIES: Record<string, string> = {
+  US: "United States",
+  BE: "Belgium",
+  NL: "Netherlands",
+  SE: "Sweden",
+  FR: "France",
+};
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const rad = Math.PI / 180;
+  const dlat = (lat2 - lat1) * rad;
+  const dlon = (lon2 - lon1) * rad;
+  const a =
+    Math.sin(dlat / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dlon / 2) ** 2;
+  return Math.round(6371 * 2 * Math.asin(Math.min(1, Math.sqrt(a))));
+}
+
+function mockMapView(
+  range: Range,
+  appFilter: string | null,
+  savedHome: HomeLocation | null,
+  series: { d: number; u: number }[],
+): MapView {
+  const scale = range === "5m" ? 300 : range === "1h" ? 3600 : range === "24h" ? 86400 : 2_592_000;
+  const home = savedHome ?? MOCK_HOMES[0];
+  const last = series[series.length - 1];
+  const citiesMap = new Map<string, CityNode>();
+  const countriesMap = new Map<string, CountryGroup>();
+  const localHosts: MapHostRow[] = [];
+  let localDown = 0;
+  let localUp = 0;
+  const remoteSet = new Set<string>();
+
+  for (const a of APPS) {
+    if (appFilter && appFilter !== a.path) continue;
+    for (const h of a.hosts) {
+      const down = Math.round(2_100_000 * scale * a.down * h.share);
+      const up = Math.round(96_000 * scale * a.up * h.share);
+      const packets = Math.round(down / 1300);
+      const row: MapHostRow = {
+        host: h.host,
+        service: h.service,
+        color: h.color,
+        country: h.country,
+        city: h.city,
+        appPath: a.path,
+        appName: a.name,
+        appColor: a.color,
+        asn: h.asn,
+        network: h.network,
+        packets,
+        down,
+        up,
+      };
+      if (h.service === "Local network" || !h.country) {
+        localDown += down;
+        localUp += up;
+        localHosts.push(row);
+        continue;
+      }
+      remoteSet.add(h.host);
+      let c = countriesMap.get(h.country);
+      if (!c) {
+        c = {
+          code: h.country,
+          name: MOCK_COUNTRIES[h.country] ?? h.country,
+          down: 0,
+          up: 0,
+          packets: 0,
+          services: [],
+          hosts: [],
+        };
+        countriesMap.set(h.country, c);
+      }
+      c.down += down;
+      c.up += up;
+      c.packets += packets;
+      if (h.service && !c.services.includes(h.service)) c.services.push(h.service);
+      c.hosts.push(row);
+
+      if (h.lat !== null && h.lon !== null && h.city) {
+        const key = `${h.country}:${h.city}`;
+        const existing = citiesMap.get(key);
+        if (existing) {
+          existing.down += down;
+          existing.up += up;
+          existing.packets += packets;
+          existing.hostCount += 1;
+        } else {
+          citiesMap.set(key, {
+            country: h.country,
+            city: h.city,
+            lat: h.lat,
+            lon: h.lon,
+            down,
+            up,
+            packets,
+            hostCount: 1,
+            distanceKm: haversineKm(home.lat, home.lon, h.lat, h.lon),
+            active: range === "5m",
+          });
+        }
+      }
+    }
+  }
+
+  const cities = [...citiesMap.values()].sort((a, b) => b.down + b.up - (a.down + a.up));
+  const countries = [...countriesMap.values()].sort((a, b) => b.down + b.up - (a.down + a.up));
+  return {
+    range,
+    downRate: Math.round(last.d),
+    upRate: Math.round(last.u),
+    home,
+    homeAuto: savedHome === null,
+    apps: APPS.map((a) => ({ path: a.path, name: a.name, color: a.color })),
+    cities,
+    countries,
+    local: { down: localDown, up: localUp, hosts: localHosts },
+    unlocated: { down: 0, up: 0, hosts: [] },
+    maxDistanceKm: cities.length > 0 ? Math.max(...cities.map((c) => c.distanceKm)) : null,
+    remoteHosts: remoteSet.size,
+    countryCount: countries.length,
+  };
 }

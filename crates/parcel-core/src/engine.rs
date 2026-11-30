@@ -277,6 +277,8 @@ impl<P: Processes> Engine<P> {
                         domain: named.and_then(|n| n.domain.clone()),
                         country: place.country,
                         city: place.city,
+                        lat: place.lat,
+                        lon: place.lon,
                         asn: place.asn,
                         network: place.network,
                         ..HostRate::default()

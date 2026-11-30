@@ -6,11 +6,13 @@ use maxminddb::{MaxMindDbError, Mmap, Reader};
 use serde::Deserialize;
 
 /// Where an address is and who runs its network, from DB-IP Lite.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Place {
     /// ISO 3166-1 alpha-2, e.g. `BE`.
     pub country: Option<String>,
     pub city: Option<String>,
+    pub lat: Option<f64>,
+    pub lon: Option<f64>,
     pub asn: Option<u32>,
     /// The AS organization, e.g. `Google LLC`.
     pub network: Option<String>,
@@ -29,6 +31,13 @@ struct CityRecord<'a> {
     city: Option<Names<'a>>,
     #[serde(borrow)]
     country: Option<Country<'a>>,
+    location: Option<Location>,
+}
+
+#[derive(Deserialize)]
+struct Location {
+    latitude: Option<f64>,
+    longitude: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -60,6 +69,10 @@ impl CityRecord<'_> {
             .as_ref()
             .and_then(|c| c.names.get("en"))
             .map(|&s| s.to_owned());
+        if let Some(loc) = &self.location {
+            place.lat = loc.latitude.filter(|v| v.is_finite());
+            place.lon = loc.longitude.filter(|v| v.is_finite());
+        }
     }
 }
 
@@ -156,6 +169,7 @@ mod tests {
         rec.fill(&mut place);
         assert_eq!(place.country.as_deref(), Some("BE"));
         assert_eq!(place.city.as_deref(), Some("Saint-Ghislain"));
+        assert_eq!((place.lat, place.lon), (Some(50.45), Some(3.82)));
     }
 
     #[test]

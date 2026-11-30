@@ -2,6 +2,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::home::HomeLocation;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Theme {
@@ -32,13 +34,14 @@ pub enum Palette {
     Vivid,
 }
 
-/// The user's choices on the settings sheet; a missing field takes its default.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// The user's choices on the settings sheet and map home; a missing field takes its default.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub theme: Theme,
     pub graph: GraphMode,
     pub palette: Palette,
+    pub home: Option<HomeLocation>,
 }
 
 impl Settings {
@@ -97,6 +100,12 @@ mod tests {
             theme: Theme::Light,
             graph: GraphMode::Two,
             palette: Palette::Vivid,
+            home: Some(HomeLocation {
+                label: "Antwerp".into(),
+                country: "BE".into(),
+                lat: 51.22,
+                lon: 4.40,
+            }),
         };
         s.save(&path).unwrap();
         let back = Settings::load(&path);

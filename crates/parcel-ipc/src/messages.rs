@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Bumped on any breaking change to the messages below.
-pub const PROTOCOL: u32 = 11;
+pub const PROTOCOL: u32 = 12;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -16,7 +16,7 @@ pub enum ClientMsg {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ServerMsg {
     Welcome { protocol: u32, greeting: Greeting },
@@ -25,7 +25,7 @@ pub enum ServerMsg {
 }
 
 /// What the service tells each new client.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Greeting {
     /// Name and version, e.g. `parcel-service 0.1.0`.
     pub service: String,
@@ -70,7 +70,7 @@ pub enum Request {
     FetchNpcap,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Reply {
     /// Busiest first; the `AppRate`s hold totals for the whole span.
@@ -105,7 +105,7 @@ pub struct Icon {
 }
 
 /// One local calendar day's traffic per app.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DayUsage {
     /// Days since 1970-01-01 in the local calendar.
     pub day: i64,
@@ -149,7 +149,7 @@ pub struct NpcapFetch {
 }
 
 /// Traffic over one second, in bytes. (`AppRate` and `HostRate` also carry history totals.)
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Tick {
     /// End of the second, milliseconds since the Unix epoch.
     pub at: u64,
@@ -159,7 +159,7 @@ pub struct Tick {
     pub apps: Vec<AppRate>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppRate {
     /// Executable path, the app's identity; empty for traffic with no known owner.
@@ -174,7 +174,7 @@ pub struct AppRate {
     pub hosts: Vec<HostRate>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HostRate {
     /// Hostname from DNS or SNI, else the IP address.
@@ -186,6 +186,10 @@ pub struct HostRate {
     /// ISO 3166-1 alpha-2 country code.
     pub country: Option<String>,
     pub city: Option<String>,
+    #[serde(default)]
+    pub lat: Option<f64>,
+    #[serde(default)]
+    pub lon: Option<f64>,
     pub asn: Option<u32>,
     /// AS organization, e.g. `Google LLC`.
     pub network: Option<String>,

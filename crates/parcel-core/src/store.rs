@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS apps (
 CREATE TABLE IF NOT EXISTS hosts (
     id INTEGER PRIMARY KEY,
     host TEXT NOT NULL UNIQUE,
-    service TEXT, domain TEXT, country TEXT, city TEXT, asn INTEGER, network TEXT
+    service TEXT, domain TEXT, country TEXT, city TEXT, lat REAL, lon REAL, asn INTEGER, network TEXT
 );
 CREATE TABLE IF NOT EXISTS minute (
     t INTEGER NOT NULL, app INTEGER NOT NULL, host INTEGER NOT NULL,
@@ -96,7 +96,21 @@ impl Store {
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "NORMAL")?;
         db.execute_batch(SCHEMA)?;
+        Self::migrate(&db)?;
         Ok(Self { db })
+    }
+
+    fn migrate(db: &Connection) -> rusqlite::Result<()> {
+        let mut stmt = db.prepare("PRAGMA table_info(hosts)")?;
+        let cols: Vec<String> = stmt
+            .query_map([], |r| r.get(1))?
+            .collect::<rusqlite::Result<_>>()?;
+        for col in ["lat", "lon"] {
+            if !cols.iter().any(|c| c == col) {
+                db.execute(&format!("ALTER TABLE hosts ADD COLUMN {col} REAL"), [])?;
+            }
+        }
+        Ok(())
     }
 
     /// Adds one minute's totals (`apps`, all ending in minute `at_ms`) to every resolution.
@@ -116,10 +130,11 @@ impl Store {
                  ON CONFLICT (path) DO UPDATE SET name = excluded.name RETURNING id",
             )?;
             let mut host_id = tx.prepare_cached(
-                "INSERT INTO hosts (host, service, domain, country, city, asn, network)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                "INSERT INTO hosts (host, service, domain, country, city, lat, lon, asn, network)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
                  ON CONFLICT (host) DO UPDATE SET service = excluded.service,
                    domain = excluded.domain, country = excluded.country, city = excluded.city,
+                   lat = COALESCE(excluded.lat, lat), lon = COALESCE(excluded.lon, lon),
                    asn = excluded.asn, network = excluded.network
                  RETURNING id",
             )?;
@@ -128,7 +143,8 @@ impl Store {
                 for h in &app.hosts {
                     let hid: i64 = host_id.query_row(
                         params![
-                            h.host, h.service, h.domain, h.country, h.city, h.asn, h.network
+                            h.host, h.service, h.domain, h.country, h.city, h.lat, h.lon, h.asn,
+                            h.network
                         ],
                         |r| r.get(0),
                     )?;
@@ -209,8 +225,8 @@ impl Store {
             ("day", day_key(from_ms, offset), day_key(to_ms, offset))
         };
         let mut stmt = self.db.prepare_cached(&format!(
-            "SELECT a.path, a.name, h.host, h.service, h.domain, h.country, h.city, h.asn,
-                    h.network, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
+            "SELECT a.path, a.name, h.host, h.service, h.domain, h.country, h.city, h.lat, h.lon,
+                    h.asn, h.network, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
              FROM {table} t JOIN apps a ON a.id = t.app JOIN hosts h ON h.id = t.host
              WHERE t.t BETWEEN ?1 AND ?2
              GROUP BY t.app, t.host"
@@ -226,12 +242,14 @@ impl Store {
                 domain: r.get(4)?,
                 country: r.get(5)?,
                 city: r.get(6)?,
-                asn: r.get(7)?,
-                network: r.get(8)?,
-                down: n(9)?,
-                up: n(10)?,
-                packets_down: n(11)?,
-                packets_up: n(12)?,
+                lat: r.get(7)?,
+                lon: r.get(8)?,
+                asn: r.get(9)?,
+                network: r.get(10)?,
+                down: n(11)?,
+                up: n(12)?,
+                packets_down: n(13)?,
+                packets_up: n(14)?,
             };
             Ok((path, name, host))
         })?;
@@ -374,7 +392,7 @@ impl Store {
         };
         let mut stmt = tx.prepare_cached(&format!(
             "SELECT (t.t * ?3 / ?4) * ?4 AS b, h.host, h.service, h.domain, h.country, h.city,
-                    h.asn, h.network, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
+                    h.lat, h.lon, h.asn, h.network, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
              FROM {table} t JOIN apps a ON a.id = t.app JOIN hosts h ON h.id = t.host
              WHERE t.t BETWEEN ?1 AND ?2 AND a.path = ?5
              GROUP BY b, t.host"
@@ -388,12 +406,14 @@ impl Store {
                 domain: r.get(3)?,
                 country: r.get(4)?,
                 city: r.get(5)?,
-                asn: r.get(6)?,
-                network: r.get(7)?,
-                down: n(8)?,
-                up: n(9)?,
-                packets_down: n(10)?,
-                packets_up: n(11)?,
+                lat: r.get(6)?,
+                lon: r.get(7)?,
+                asn: r.get(8)?,
+                network: r.get(9)?,
+                down: n(10)?,
+                up: n(11)?,
+                packets_down: n(12)?,
+                packets_up: n(13)?,
             };
             Ok((n(0)?, host))
         })?;
@@ -496,8 +516,11 @@ fn merge(into: &mut Vec<AppRate>, more: &[AppRate]) {
         for h in &app.hosts {
             match a.hosts.iter_mut().find(|x| x.host == h.host) {
                 Some(x) => {
-                    let (down, up, pd, pu) = (x.down, x.up, x.packets_down, x.packets_up);
+                    let (down, up, pd, pu, lat, lon) =
+                        (x.down, x.up, x.packets_down, x.packets_up, x.lat, x.lon);
                     x.clone_from(h);
+                    x.lat = h.lat.or(lat);
+                    x.lon = h.lon.or(lon);
                     x.down += down;
                     x.up += up;
                     x.packets_down += pd;
@@ -843,5 +866,44 @@ mod tests {
         drop(read);
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(down, 7);
+    }
+
+    #[test]
+    fn migrates_hosts_table_without_coordinates() {
+        let dir = std::env::temp_dir().join(format!("parcel-migrate-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("parcel.db");
+        {
+            let db = Connection::open(&path).unwrap();
+            db.execute_batch(
+                "CREATE TABLE apps (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, name TEXT NOT NULL);
+                 CREATE TABLE hosts (id INTEGER PRIMARY KEY, host TEXT NOT NULL UNIQUE,
+                   service TEXT, domain TEXT, country TEXT, city TEXT, asn INTEGER, network TEXT);
+                 CREATE TABLE minute (t INTEGER NOT NULL, app INTEGER NOT NULL, host INTEGER NOT NULL,
+                   down INTEGER NOT NULL, up INTEGER NOT NULL, pdown INTEGER NOT NULL, pup INTEGER NOT NULL,
+                   PRIMARY KEY (t, app, host)) WITHOUT ROWID;
+                 CREATE TABLE hour (t INTEGER NOT NULL, app INTEGER NOT NULL, host INTEGER NOT NULL,
+                   down INTEGER NOT NULL, up INTEGER NOT NULL, pdown INTEGER NOT NULL, pup INTEGER NOT NULL,
+                   PRIMARY KEY (t, app, host)) WITHOUT ROWID;
+                 CREATE TABLE day (t INTEGER NOT NULL, app INTEGER NOT NULL, host INTEGER NOT NULL,
+                   down INTEGER NOT NULL, up INTEGER NOT NULL, pdown INTEGER NOT NULL, pup INTEGER NOT NULL,
+                   PRIMARY KEY (t, app, host)) WITHOUT ROWID;",
+            )
+            .unwrap();
+        }
+        let mut store = Store::open(&path).unwrap();
+        let mut h = host("x.com", 42, 3);
+        h.country = Some("BE".into());
+        h.city = Some("Brussels".into());
+        h.lat = Some(50.85);
+        h.lon = Some(4.35);
+        store.add(T0, 0, &[app("a", vec![h])]).unwrap();
+        let usage = store.usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0).unwrap();
+        drop(store);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            (usage[0].hosts[0].lat, usage[0].hosts[0].lon),
+            (Some(50.85), Some(4.35))
+        );
     }
 }

@@ -12,14 +12,18 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::history::HistoryView;
-use crate::live::{Live, Range, local_midnight};
+use crate::home::HomeLocation;
+use crate::live::{Live, Range, local_midnight, merge_usage};
+use crate::map::MapView;
 use crate::settings::Settings;
 use crate::setup::Setup;
 
 mod elevate;
 mod history;
+mod home;
 mod icons;
 mod live;
+mod map;
 mod settings;
 mod setup;
 
@@ -121,7 +125,7 @@ async fn clear_history(app: AppHandle) -> Result<Status, String> {
 
 #[tauri::command]
 fn get_settings(prefs: State<'_, Prefs>) -> Settings {
-    *prefs.current.lock().expect("prefs lock")
+    prefs.current.lock().expect("prefs lock").clone()
 }
 
 /// Saves the settings and tells every window.
@@ -129,8 +133,77 @@ fn get_settings(prefs: State<'_, Prefs>) -> Settings {
 fn set_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     let prefs = app.state::<Prefs>();
     settings.save(&prefs.path)?;
-    *prefs.current.lock().expect("prefs lock") = settings;
+    *prefs.current.lock().expect("prefs lock") = settings.clone();
     app.emit("settings", settings).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn home_presets() -> Vec<HomeLocation> {
+    home::presets()
+}
+
+/// Merged per-app and per-host totals over `range` (`5m` live window, or history + live seconds).
+pub(crate) async fn range_apps(app: &AppHandle, range: Range) -> Result<Vec<AppRate>, String> {
+    let link = app.state::<Link>();
+    if range == Range::Minutes5 {
+        return Ok(link
+            .live
+            .lock()
+            .expect("live lock")
+            .recent_usage(live::WINDOW));
+    }
+    let now = now_millis();
+    let (step, slots) = range.bins();
+    let span = u64::try_from(slots).unwrap_or(1) * step;
+    let from = now.saturating_sub(span);
+    let as_of = now / 60_000 * 60_000;
+    let requester = requester(&link)?;
+    let mut apps = match requester.request(Request::Usage { from, to: now }).await {
+        Ok(Reply::Usage { apps }) => apps,
+        Ok(Reply::Error { message }) => return Err(message),
+        Ok(other) => return Err(format!("unexpected reply {other:?}")),
+        Err(e) => return Err(e.to_string()),
+    };
+    let tail = link.live.lock().expect("live lock").ticks_after(as_of);
+    merge_usage(&mut apps, tail);
+    Ok(apps)
+}
+
+#[tauri::command]
+async fn map_view(
+    app: AppHandle,
+    range: Range,
+    app_filter: Option<String>,
+) -> Result<MapView, String> {
+    let apps = range_apps(&app, range).await?;
+    let (home, home_auto) = match app
+        .state::<Prefs>()
+        .current
+        .lock()
+        .expect("prefs lock")
+        .home
+        .clone()
+    {
+        Some(h) => (h, false),
+        None => (home::default_home(local_offset()), true),
+    };
+    let link = app.state::<Link>();
+    let live = link.live.lock().expect("live lock");
+    let rates = live.current_rates();
+    let active = if range == Range::Minutes5 {
+        live.active_hosts(8)
+    } else {
+        std::collections::HashSet::new()
+    };
+    Ok(map::build(
+        range,
+        &apps,
+        &active,
+        app_filter.as_deref(),
+        home,
+        home_auto,
+        rates,
+    ))
 }
 
 /// Picks the app whose hosts the Live tab lists; `None` follows the busiest.
@@ -491,6 +564,8 @@ pub fn run() {
             usage,
             select_app,
             set_range,
+            map_view,
+            home_presets,
             status,
             update_geo,
             clear_history,

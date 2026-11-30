@@ -3,9 +3,11 @@
   import { onMount } from "svelte";
   import {
     clearHistory,
+    homePresets,
     openDbIp,
     status as fetchStatus,
     updateGeo,
+    type HomeLocation,
     type ServiceState,
     type Settings,
     type Status,
@@ -24,6 +26,7 @@
   ];
 
   let status = $state<Status | null>(null);
+  let presets = $state<HomeLocation[]>([]);
   let failure = $state<string | null>(null);
   let version = $state("");
   /** The month when "Update now" was pressed, to say "up to date" if it didn't change. */
@@ -89,7 +92,13 @@
 
   onMount(() => {
     getVersion().then((v) => (version = v), (e) => console.error("version:", e));
+    homePresets().then((p) => (presets = p), (e) => console.error("presets:", e));
   });
+
+  function pickHome(e: Event) {
+    const label = (e.currentTarget as HTMLSelectElement).value;
+    change({ home: label ? presets.find((p) => p.label === label) ?? null : null });
+  }
 </script>
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && onclose()} />
@@ -112,6 +121,15 @@
         </div>
       </div>
     {/each}
+    <div class="setrow">
+      <span>Map home</span>
+      <select class="homeselect" value={settings.home?.label ?? ""} onchange={pickHome}>
+        <option value="">Auto (region)</option>
+        {#each presets as p (`${p.country}:${p.label}`)}
+          <option value={p.label}>{p.label}, {p.country}</option>
+        {/each}
+      </select>
+    </div>
 
     <div class="sethead">CAPTURE</div>
     <div class="setrow">
@@ -261,6 +279,15 @@
   .seg button.on {
     background: var(--raise);
     color: var(--ink);
+  }
+  .homeselect {
+    font: 11px var(--ui);
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: var(--win);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    max-width: 160px;
   }
   .pill {
     font: 11px var(--mono);

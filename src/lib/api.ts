@@ -26,6 +26,8 @@ export interface HostRate {
   /** ISO 3166-1 alpha-2. */
   country: string | null;
   city: string | null;
+  lat: number | null;
+  lon: number | null;
   asn: number | null;
   /** AS organization, e.g. "Google LLC". */
   network: string | null;
@@ -189,10 +191,85 @@ export type Theme = "system" | "dark" | "light";
 export type GraphMode = "apps" | "two";
 export type Palette = "postal" | "vivid";
 
+export interface HomeLocation {
+  label: string;
+  country: string;
+  lat: number;
+  lon: number;
+}
+
+export interface MapView {
+  range: Range;
+  downRate: number;
+  upRate: number;
+  home: HomeLocation;
+  homeAuto: boolean;
+  apps: MapAppOption[];
+  cities: CityNode[];
+  countries: CountryGroup[];
+  local: HostBucket;
+  unlocated: HostBucket;
+  maxDistanceKm: number | null;
+  remoteHosts: number;
+  countryCount: number;
+}
+
+export interface MapAppOption {
+  path: string;
+  name: string;
+  color: number | null;
+}
+
+export interface CityNode {
+  country: string;
+  city: string;
+  lat: number;
+  lon: number;
+  down: number;
+  up: number;
+  packets: number;
+  hostCount: number;
+  distanceKm: number;
+  active: boolean;
+}
+
+export interface CountryGroup {
+  code: string;
+  name: string;
+  down: number;
+  up: number;
+  packets: number;
+  services: string[];
+  hosts: MapHostRow[];
+}
+
+export interface HostBucket {
+  down: number;
+  up: number;
+  hosts: MapHostRow[];
+}
+
+export interface MapHostRow {
+  host: string;
+  service: string | null;
+  color: number | null;
+  country: string | null;
+  city: string | null;
+  appPath: string;
+  appName: string;
+  appColor: number | null;
+  asn: number | null;
+  network: string | null;
+  packets: number;
+  down: number;
+  up: number;
+}
+
 export interface Settings {
   theme: Theme;
   graph: GraphMode;
   palette: Palette;
+  home: HomeLocation | null;
 }
 
 export interface Commands {
@@ -201,6 +278,8 @@ export interface Commands {
   usage: (args: { from: number; to: number }) => AppRate[];
   select_app: (args: { path: string | null }) => void;
   set_range: (args: { range: Range }) => void;
+  map_view: (args: { range: Range; appFilter: string | null }) => MapView;
+  home_presets: () => HomeLocation[];
   status: () => Status;
   update_geo: () => Status;
   clear_history: () => Status;
@@ -235,6 +314,13 @@ export const selectApp = (path: string | null) => invoke<void>("select_app", { p
 
 /** Switches what the Live tab spans; the next `live` view follows. */
 export const setRange = (range: Range) => invoke<void>("set_range", { range });
+
+/** Aggregated routes and country breakdown for the Map tab. */
+export const mapView = (range: Range, appFilter: string | null) =>
+  invoke<MapView>("map_view", { range, appFilter });
+
+/** Curated offline city presets for the Map home pin. */
+export const homePresets = () => invoke<HomeLocation[]>("home_presets");
 
 /** DB-IP month and history size. */
 export const status = () => invoke<Status>("status");
