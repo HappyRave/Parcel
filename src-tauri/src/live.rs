@@ -109,6 +109,39 @@ pub fn color_of(path: &str) -> Option<u8> {
     u8::try_from(hash % PALETTE).ok()
 }
 
+/// Indices of the apps that get their own band, busiest both ways first, so a big uploader
+/// gets one too. Unknown app never does.
+fn banded(apps: &[AppRow]) -> Vec<usize> {
+    let mut top: Vec<usize> = (0..apps.len())
+        .filter(|&k| !apps[k].path.is_empty())
+        .collect();
+    top.sort_by(|&a, &b| {
+        let (a, b) = (&apps[a], &apps[b]);
+        (b.down + b.up)
+            .cmp(&(a.down + a.up))
+            .then(a.name.cmp(&b.name))
+    });
+    top.truncate(BANDS);
+    top
+}
+
+/// K2 (decided 2026-11-30): a banded app whose colour a busier banded app already has takes the
+/// next free palette colour, while both are shown.
+fn spread_colors(apps: &mut [AppRow], top: &[usize]) {
+    let mut used = [false; PALETTE as usize];
+    for &k in top {
+        let Some(c) = apps[k].color else {
+            continue;
+        };
+        let free = (0..PALETTE)
+            .map(|d| u8::try_from((u64::from(c) + d) % PALETTE).expect("palette index fits u8"))
+            .find(|&i| !used[usize::from(i)])
+            .expect("the palette has more colours than bands");
+        used[usize::from(free)] = true;
+        apps[k].color = Some(free);
+    }
+}
+
 /// Local midnight before `now_ms`, for a UTC offset in seconds.
 #[must_use]
 pub fn local_midnight(now_ms: u64, offset: i64) -> u64 {
@@ -202,7 +235,9 @@ impl Live {
                 .then(a.name.cmp(&b.name))
         });
 
-        let graph = self.graph(start, &apps, slot);
+        let top = banded(&apps);
+        spread_colors(&mut apps, &top);
+        let graph = self.graph(start, &apps, &top, slot);
         let selected = self
             .selected
             .as_ref()
@@ -251,15 +286,14 @@ impl Live {
         }
     }
 
-    fn graph(&self, start: u64, apps: &[AppRow], slot: impl Fn(u64) -> Option<usize>) -> Graph {
-        // Bands go to the busiest apps both ways, so a big uploader gets one too.
-        let mut top: Vec<&AppRow> = apps.iter().filter(|a| !a.path.is_empty()).collect();
-        top.sort_by(|a, b| {
-            (b.down + b.up)
-                .cmp(&(a.down + a.up))
-                .then(a.name.cmp(&b.name))
-        });
-        top.truncate(BANDS);
+    fn graph(
+        &self,
+        start: u64,
+        apps: &[AppRow],
+        top: &[usize],
+        slot: impl Fn(u64) -> Option<usize>,
+    ) -> Graph {
+        let top: Vec<&AppRow> = top.iter().map(|&k| &apps[k]).collect();
         let mut bands: Vec<Band> = top
             .iter()
             .map(|a| Band {
@@ -523,6 +557,43 @@ mod tests {
         assert_eq!(g.bands[4].down[last], 200 + 100);
         assert_eq!(g.bands[4].color, None);
         assert_eq!(g.down_max, 2100);
+    }
+
+    #[test]
+    fn banded_apps_sharing_a_colour_are_spread_apart() {
+        let first = r"C:\app0.exe".to_owned();
+        let c = color_of(&first).unwrap();
+        let mut same = (1..)
+            .map(|k| format!(r"C:\app{k}.exe"))
+            .filter(|p| color_of(p) == Some(c));
+        let (second, sixth) = (same.next().unwrap(), same.next().unwrap());
+        let apps = [
+            &first,
+            &second,
+            r"C:\b.exe",
+            r"C:\c.exe",
+            r"C:\d.exe",
+            &sixth,
+        ]
+        .iter()
+        .enumerate()
+        .map(|(k, p)| app(p, vec![host("h", 100 * (6 - k as u64))]))
+        .collect();
+        let v = live(vec![tick(T, apps)]).view();
+        let colour = |p: &str| v.apps.iter().find(|a| a.path == p).unwrap().color;
+        assert_eq!(colour(&first), Some(c), "the busier app keeps its colour");
+        assert_ne!(colour(&second), Some(c));
+        assert_eq!(colour(&sixth), Some(c), "only banded apps move");
+        let bands: Vec<_> = v.graph.bands[..BANDS].iter().map(|b| b.color).collect();
+        let mut distinct = bands.clone();
+        distinct.sort_unstable();
+        distinct.dedup();
+        assert_eq!(distinct.len(), BANDS, "{bands:?}");
+        assert_eq!(
+            v.graph.bands[1].color,
+            colour(&second),
+            "list and band agree"
+        );
     }
 
     #[test]

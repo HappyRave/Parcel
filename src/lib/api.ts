@@ -120,6 +120,8 @@ export interface Commands {
 
 /** The CSS colour for a palette index. */
 export const paint = (color: number | null) => (color === null ? "var(--other)" : `var(--c${color})`);
+/** A tile's letter colour on `paint(color)`: white unless the theme sets `--cN-ink`. */
+export const ink = (color: number | null) => (color === null ? "#fff" : `var(--c${color}-ink, #fff)`);
 
 export const serviceState = () => invoke<ServiceState>("service_state");
 

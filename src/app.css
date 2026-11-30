@@ -18,18 +18,24 @@
   --ok: #5fd068;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
   --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  /* App colours: an app's path hashes to one of these (Claude's pick, 2026-11-23); the first
-     four are the lab mock's. "other" and Unknown app are grey. */
-  --c0: #4f8df5;
-  --c1: #8796b3;
-  --c2: #d97757;
-  --c3: #8f98f5;
-  --c4: #5fb878;
-  --c5: #d4a843;
-  --c6: #c46fb0;
-  --c7: #e0708a;
-  --c8: #9aa64f;
-  --c9: #4fb3d9;
+  /* App colours: R5 P3 Postal inks (decided 2026-11-30). An app's path hashes to one; "other"
+     and Unknown app are grey. --cN-ink is a tile's letter colour where white falls under 3:1. */
+  --c0: #d15c56;
+  --c1: #f6a65d;
+  --c2: #b09733;
+  --c3: #b3d587;
+  --c4: #429a6c;
+  --c5: #67c6cb;
+  --c6: #4c88d3;
+  --c7: #beafef;
+  --c8: #a45b9f;
+  --c9: #f183a7;
+  --c1-ink: #1a1206;
+  --c2-ink: #1a1206;
+  --c3-ink: #1a1206;
+  --c5-ink: #1a1206;
+  --c7-ink: #1a1206;
+  --c9-ink: #1a1206;
   --other: #7b808a;
   color-scheme: dark;
 }
@@ -49,6 +55,21 @@
     --in: #0e9488;
     --out: #c8691a;
     --kraft: #a4702f;
+    --c0: #a82d2e;
+    --c1: #ce7c22;
+    --c2: #867003;
+    --c3: #89ac58;
+    --c4: #027347;
+    --c5: #279ea4;
+    --c6: #1d60ad;
+    --c7: #9786c9;
+    --c8: #7e3179;
+    --c9: #c8577f;
+    --c1-ink: initial;
+    --c2-ink: initial;
+    --c5-ink: initial;
+    --c7-ink: initial;
+    --c9-ink: initial;
     color-scheme: light;
   }
 }

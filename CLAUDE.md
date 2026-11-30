@@ -276,6 +276,7 @@ Design rounds live on `design/lab/index.html` (`design-round` skill), never deci
     next free palette colour; otherwise colours stay the hash's.
   - Tiles (decided 2026-11-30, the owner: "Dark letters"): a colour where white letters fall under
     3:1 contrast gets dark letters (`#1a1206`), as drawn.
-  - Not applied in the app yet.
+  - Applied 2026-11-30: P3 in `app.css` (`--cN`, `--cN-ink` for dark letters), K2 in
+    `live::spread_colors` (list and band colours agree). P4 waits for the settings sheet.
 - **Parcel's own traffic (decided 2026-11-23):** the owner: "Parcel's own favicon traffic is shown as
   Parcel's traffic". Parcel is listed like any other app.
