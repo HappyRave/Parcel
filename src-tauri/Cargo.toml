@@ -15,6 +15,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 parcel-ipc = { workspace = true, features = ["pipe"] }
 serde.workspace = true
+serde_json.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 time = { version = "0.3", features = ["local-offset"] }

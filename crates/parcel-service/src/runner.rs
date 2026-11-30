@@ -40,13 +40,19 @@ pub fn run(record: Option<&Path>, stop: impl Future<Output = ()>) -> Result<(), 
 
     let data = data::dir().map_err(|e| format!("data folder: {e}"))?;
     let db = data.join("parcel.db");
-    let (store, answer) = Store::open(&db)
-        .and_then(|store| Ok((store, history::handler(&db)?)))
-        .map_err(|e| format!("history database {}: {e}", db.display()))?;
     let geo = Arc::new(RwLock::new(Geo::default()));
+    let geo_state = Arc::new(Mutex::new(dbip::GeoState::default()));
+    // Dropping every sender stops the updater; the handler holds one to ask for a check.
+    let (wake_dbip, dbip_wakes) = mpsc::channel();
+    let (clear, clears) = mpsc::channel::<history::ClearRequest>();
+    let (store, answer) = Store::open(&db)
+        .and_then(|store| {
+            let answer = history::handler(&db, geo_state.clone(), wake_dbip.clone(), clear)?;
+            Ok((store, answer))
+        })
+        .map_err(|e| format!("history database {}: {e}", db.display()))?;
     // Never joined: it may be mid-download at shutdown, and holds nothing that needs closing.
-    let (stop_dbip, dbip_stopped) = mpsc::channel();
-    dbip::spawn(data, geo.clone(), dbip_stopped);
+    dbip::spawn(data, geo.clone(), geo_state, dbip_wakes);
 
     let mut npcap = Npcap::default();
     let mut etw = Etw::default();
@@ -66,6 +72,9 @@ pub fn run(record: Option<&Path>, stop: impl Future<Output = ()>) -> Result<(), 
         move || {
             let mut history = Recorder::new(store);
             parcel_core::engine::run(&rx, npcap_on, WinProcesses::new(), geo, |tick| {
+                while let Ok(done) = clears.try_recv() {
+                    let _ = done.send(history.clear().map_err(|e| e.to_string()));
+                }
                 if let Err(e) = history.add(&tick) {
                     tracing::error!("history: a minute was lost: {e}");
                 }
@@ -110,7 +119,7 @@ pub fn run(record: Option<&Path>, stop: impl Future<Output = ()>) -> Result<(), 
     });
 
     tracing::info!("stopping");
-    drop(stop_dbip);
+    drop(wake_dbip);
     npcap.stop();
     etw.stop();
     ports.stop();

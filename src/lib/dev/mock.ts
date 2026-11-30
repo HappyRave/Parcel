@@ -1,6 +1,6 @@
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import type { AppRate, Commands, HostRow, LiveView, ServiceState } from "$lib/api";
+import type { AppRate, Commands, HostRow, LiveView, ServiceState, Settings, Status } from "$lib/api";
 
 const WINDOW = 300;
 
@@ -83,6 +83,8 @@ export function installMock() {
     capture: { npcap: true, etw: true },
   };
   let selected: string | null = null;
+  let settings: Settings = { theme: "system", graph: "apps", palette: "postal" };
+  const status: Status = { geoMonth: "2026-11", geoChecking: false, geoError: null, historyBytes: 184_000_000 };
   // Per-second totals over the window, seeded so the graph starts full.
   let seed = 7;
   const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
@@ -158,9 +160,27 @@ export function installMock() {
       selected = path;
       void emit("live", view());
     },
+    status: () => ({ ...status }),
+    update_geo: () => {
+      status.geoChecking = true;
+      setTimeout(() => (status.geoChecking = false), 2500);
+      return { ...status };
+    },
+    clear_history: () => {
+      status.historyBytes = 4096;
+      return { ...status };
+    },
+    get_settings: () => ({ ...settings }),
+    set_settings: ({ settings: s }) => {
+      settings = s;
+      void emit("settings", settings);
+    },
   };
   mockIPC(
     (cmd, args) => {
+      if (cmd === "plugin:app|version") {
+        return "0.1.0";
+      }
       if (cmd.startsWith("plugin:opener|") || cmd.startsWith("plugin:window|")) {
         return null;
       }

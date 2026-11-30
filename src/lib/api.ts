@@ -112,10 +112,36 @@ export type ServiceState =
   | { state: "connected"; service: string; capture: Capture }
   | { state: "offline"; reason: string };
 
+/** The service's data, for the settings sheet. */
+export interface Status {
+  /** "YYYY-MM" of the DB-IP files in use; null before the first download. */
+  geoMonth: string | null;
+  geoChecking: boolean;
+  /** Why the last DB-IP check failed. */
+  geoError: string | null;
+  /** History database on disk, write-ahead log included. */
+  historyBytes: number;
+}
+
+export type Theme = "system" | "dark" | "light";
+export type GraphMode = "apps" | "two";
+export type Palette = "postal" | "vivid";
+
+export interface Settings {
+  theme: Theme;
+  graph: GraphMode;
+  palette: Palette;
+}
+
 export interface Commands {
   service_state: () => ServiceState;
   usage: (args: { from: number; to: number }) => AppRate[];
   select_app: (args: { path: string | null }) => void;
+  status: () => Status;
+  update_geo: () => Status;
+  clear_history: () => Status;
+  get_settings: () => Settings;
+  set_settings: (args: { settings: Settings }) => void;
 }
 
 /** The CSS colour for a palette index. */
@@ -130,6 +156,23 @@ export const usage = (from: number, to: number) => invoke<AppRate[]>("usage", { 
 
 /** Picks the app whose hosts the Live tab lists; null follows the busiest. */
 export const selectApp = (path: string | null) => invoke<void>("select_app", { path });
+
+/** DB-IP month and history size. */
+export const status = () => invoke<Status>("status");
+
+/** Starts a DB-IP check; `status` reports `geoChecking` until it ends. */
+export const updateGeo = () => invoke<Status>("update_geo");
+
+/** Deletes all recorded history. */
+export const clearHistory = () => invoke<Status>("clear_history");
+
+export const getSettings = () => invoke<Settings>("get_settings");
+
+/** Saves the settings; every window hears it as `settings`. */
+export const setSettings = (settings: Settings) => invoke<void>("set_settings", { settings });
+
+export const onSettings = (cb: (settings: Settings) => void): Promise<UnlistenFn> =>
+  listen<Settings>("settings", (e) => cb(e.payload));
 
 /** Opens DB-IP's site, the attribution its licence asks for. */
 export const openDbIp = () => openUrl("https://db-ip.com");

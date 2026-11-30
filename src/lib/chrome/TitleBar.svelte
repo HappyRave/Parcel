@@ -6,7 +6,15 @@
     tabs,
     tab = $bindable(),
     service,
-  }: { tabs: readonly Tab[]; tab: Tab; service: ServiceState } = $props();
+    settingsOpen,
+    onsettings,
+  }: {
+    tabs: readonly Tab[];
+    tab: Tab;
+    service: ServiceState;
+    settingsOpen: boolean;
+    onsettings: () => void;
+  } = $props();
 
   type Pill = { label: string; level: "ok" | "warn" | "bad"; title: string };
   const pills = $derived.by((): Pill[] => {
@@ -48,6 +56,7 @@
     {/each}
   </div>
   <div class="spacer" data-tauri-drag-region></div>
+  <button class="wbtn gear" class:on={settingsOpen} aria-label="Settings" onclick={onsettings}>&#9881;</button>
   <button class="wbtn" aria-label="Minimize" onclick={() => win().minimize()}>&#8211;</button>
   <button class="wbtn" aria-label="Maximize" onclick={() => win().toggleMaximize()}>&#9633;</button>
   <button class="wbtn close" aria-label="Close" onclick={() => win().close()}>&#10005;</button>
@@ -134,6 +143,13 @@
   .wbtn:hover {
     background: var(--raise);
     color: var(--ink);
+  }
+  .wbtn.gear {
+    color: var(--kraft);
+    font-size: 15px;
+  }
+  .wbtn.gear.on {
+    background: var(--raise);
   }
   .wbtn.close:hover {
     background: #c42b1c;

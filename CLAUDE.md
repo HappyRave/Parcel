@@ -7,16 +7,28 @@ per remote host, with the company/service logo, geographic origin, packet counts
 The look takes inspiration from GlassWire's mechanics (live traffic graph, per-app / per-host
 breakdown) but is our own design, not a copy of its visuals.
 
-**State (2026-11-23):** capture, attribution, naming, GeoIP, history and the Windows service
+**State (2026-11-30):** capture, attribution, naming, GeoIP, history and the Windows service
 work. The service (installed, or in console mode) runs Npcap (packets, DNS and SNI names), ETW
 (per-process transfers + DNS-client names, admin only) and a 1 s socket-table poll into the
 engine, which sends per-second ticks by app and remote host over the pipe and records them to
 SQLite. The app's Live tab is the R3 home mock: custom title bar (tabs, npcap / etw / service
 pills, own window buttons), KPI row, the mirrored by-app graph over 5 minutes (H3 scales, by app
 | 2 colours, hover tooltip), apps over 5 minutes and the picked app's hosts (letter tiles,
-stamps, network, packets, 60 s sparkline). History is still plain tables. Not built: graph
-ranges 1h / 24h / 30d, favicons and app icons, History Y1, Map, Flow, tray flyout, settings,
-first run, the installer. Update this file as pieces land.
+stamps, network, packets, 60 s sparkline). The S1 settings sheet works. History is still plain
+tables. Not built: graph ranges 1h / 24h / 30d, favicons and app icons, History Y1, Map, Flow,
+tray flyout, first run, the installer. Update this file as pieces land.
+
+Settings (S1, built 2026-11-30 with the owner's OK on Claude's picks): the title bar's gear opens
+`lib/chrome/Settings.svelte` over the app (✕, Esc or a click outside closes it). Theme, graph
+mode and app palette are the app's own (`src-tauri/src/settings.rs`, `settings.json` in the app
+config folder, commands `get_settings` / `set_settings`, event `settings`); `settings.svelte.ts`
+sets `data-theme` / `data-palette` on `<html>`, resolving System from Windows. The graph's own
+"by app | 2 colours" toggle is the same setting. Location data and history come from the service:
+`Request::Status` (DB-IP month, a check running, its last error, history size on disk incl. WAL),
+`Request::UpdateGeo` (wakes the DB-IP thread and answers at once; the sheet polls `status`
+until the check ends, then says "up to date" if the month didn't change), `Request::ClearHistory`
+(an inline confirm; the engine thread clears between ticks through the `Recorder`, dropping the
+minute being collected, then VACUUM + WAL truncate; the app refetches "today").
 
 Live (`src-tauri/src/live.rs`): the service keeps the last 300 ticks in memory and sends them in
 the greeting (`Greeting { service, capture, recent }`), so a new window opens with a full graph.
@@ -125,15 +137,18 @@ crates/parcel-service   binary; main.rs parses console / install / uninstall / r
                         Kernel-Network, DNS-Client, Kernel-Process), ntpath.rs (device → drive
                         paths),
                         capture/ports.rs (socket-table poll), process.rs (pid → exe path + name),
-                        dbip.rs (monthly DB-IP download), history.rs (answers
-                        Request::Usage).
+                        dbip.rs (monthly DB-IP download, `GeoState`), history.rs (answers
+                        every Request: usage, status, DB-IP check, clear).
                         build.rs makes wpcap.lib from lib/wpcap.def with lib.exe (needs the VS C++
                         build tools) and delay-loads wpcap.dll
-src-tauri               keeps one pipe Connection, live.rs builds the Live view; emits `live`
-                        and `service`; commands `service_state`, `usage`, `select_app`;
+src-tauri               keeps one pipe Connection, live.rs builds the Live view, settings.rs
+                        the saved settings; emits `live`, `service`, `settings`; commands
+                        `service_state`, `usage`, `select_app`, `status`, `update_geo`,
+                        `clear_history`, `get_settings`, `set_settings`;
                         window decorations off (custom title bar)
-src/                    lib/api.ts wraps invoke/listen; lib/dev/mock.ts (fake Live view);
-                        routes/+page.svelte; lib/chrome/TitleBar.svelte; lib/live/ Kpis,
+src/                    lib/api.ts wraps invoke/listen; lib/dev/mock.ts (fake backend);
+                        lib/settings.svelte.ts (settings state, theme + palette on <html>);
+                        routes/+page.svelte; lib/chrome/ TitleBar, Settings; lib/live/ Kpis,
                         LiveGraph, AppList, HostTable, Tile (Live tab), Apps.svelte (History's
                         tables); lib/history/History.svelte (ranges + totals)
 spikes/                 throwaway research code, not in the workspace
@@ -277,6 +292,7 @@ Design rounds live on `design/lab/index.html` (`design-round` skill), never deci
   - Tiles (decided 2026-11-30, the owner: "Dark letters"): a colour where white letters fall under
     3:1 contrast gets dark letters (`#1a1206`), as drawn.
   - Applied 2026-11-30: P3 in `app.css` (`--cN`, `--cN-ink` for dark letters), K2 in
-    `live::spread_colors` (list and band colours agree). P4 waits for the settings sheet.
+    `live::spread_colors` (list and band colours agree). P4 Vivid applied
+    2026-11-30 with the settings sheet (`data-palette="vivid"`, values from the lab's R5 script).
 - **Parcel's own traffic (decided 2026-11-23):** the owner: "Parcel's own favicon traffic is shown as
   Parcel's traffic". Parcel is listed like any other app.

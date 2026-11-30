@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Bumped on any breaking change to the messages below.
-pub const PROTOCOL: u32 = 6;
+pub const PROTOCOL: u32 = 7;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -46,6 +46,12 @@ pub struct Capture {
 pub enum Request {
     /// History totals per app and host between two times (ms since the epoch).
     Usage { from: u64, to: u64 },
+    /// The data the settings sheet shows.
+    Status,
+    /// Starts a DB-IP check now; answered at once with the status (`geo_checking` set).
+    UpdateGeo,
+    /// Deletes all recorded history, then answers with the status.
+    ClearHistory,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,9 +61,24 @@ pub enum Reply {
     Usage {
         apps: Vec<AppRate>,
     },
+    Status(Status),
     Error {
         message: String,
     },
+}
+
+/// The service's data: location files and history.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    /// Month of the DB-IP files in use, `YYYY-MM`; `None` before the first download.
+    pub geo_month: Option<String>,
+    /// A DB-IP check or download is running.
+    pub geo_checking: bool,
+    /// Why the last DB-IP check failed.
+    pub geo_error: Option<String>,
+    /// Size of the history database on disk, write-ahead log included.
+    pub history_bytes: u64,
 }
 
 /// Traffic over one second, in bytes. (`AppRate` and `HostRate` also carry history totals.)

@@ -172,6 +172,22 @@ impl Store {
         Ok(())
     }
 
+    /// Deletes every row, then shrinks the file and its write-ahead log.
+    ///
+    /// # Errors
+    /// On any SQLite failure.
+    pub fn clear(&self) -> rusqlite::Result<()> {
+        self.db.execute_batch(
+            "BEGIN;
+             DELETE FROM minute; DELETE FROM hour; DELETE FROM day;
+             DELETE FROM apps; DELETE FROM hosts;
+             COMMIT;
+             VACUUM;",
+        )?;
+        self.db
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+    }
+
     /// Totals per app and host from `from_ms` to `to_ms`, busiest first, read from the finest
     /// resolution still kept for `from_ms` (so edges snap to minutes, hours or local days).
     ///
@@ -302,6 +318,15 @@ impl Recorder {
             self.pruned_hour = hour;
         }
         Ok(())
+    }
+
+    /// Deletes all history, the minute being collected included.
+    ///
+    /// # Errors
+    /// On any SQLite failure.
+    pub fn clear(&mut self) -> rusqlite::Result<()> {
+        self.minute = None;
+        self.store.clear()
     }
 }
 
@@ -523,6 +548,39 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM apps", [], |x| x.get(0))
             .unwrap();
         assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn clearing_drops_history_and_the_minute_being_collected() {
+        let mut r = Recorder::new(Store::open_in_memory().unwrap());
+        r.add(&tick(T0 + 1000, vec![app("a", vec![host("x.com", 10, 1)])]))
+            .unwrap();
+        r.add(&tick(
+            T0 + 61_000,
+            vec![app("b", vec![host("y.com", 20, 2)])],
+        ))
+        .unwrap();
+        r.clear().unwrap();
+        r.flush().unwrap();
+        for table in ["minute", "hour", "day", "apps", "hosts"] {
+            let n: i64 = r
+                .store
+                .db
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |x| x.get(0))
+                .unwrap();
+            assert_eq!(n, 0, "{table}");
+        }
+        r.add(&tick(
+            T0 + 121_000,
+            vec![app("c", vec![host("z.com", 5, 1)])],
+        ))
+        .unwrap();
+        r.flush().unwrap();
+        let usage = r.store.usage(T0, T0 + DAY_MS, T0 + DAY_MS, 0).unwrap();
+        assert_eq!(
+            summary(&usage),
+            vec![("C".into(), 5, vec![("z.com".into(), 5, 1)])]
+        );
     }
 
     #[test]

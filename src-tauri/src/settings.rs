@@ -1,0 +1,128 @@
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Theme {
+    /// Follows Windows' light / dark setting.
+    #[default]
+    System,
+    Dark,
+    Light,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GraphMode {
+    /// Download and upload split by app.
+    #[default]
+    Apps,
+    /// Plain in / out.
+    Two,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Palette {
+    /// R5 P3 Postal inks.
+    #[default]
+    Postal,
+    /// R5 P4 Vivid.
+    Vivid,
+}
+
+/// The user's choices on the settings sheet; a missing field takes its default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    pub theme: Theme,
+    pub graph: GraphMode,
+    pub palette: Palette,
+}
+
+impl Settings {
+    /// Reads `path`; the defaults when it doesn't exist yet.
+    ///
+    /// # Errors
+    /// When the file exists but can't be read or parsed.
+    pub fn load(path: &Path) -> Result<Self, String> {
+        match std::fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|e| format!("{} is not valid: {e}", path.display())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(format!("can't read {}: {e}", path.display())),
+        }
+    }
+
+    /// Writes to `path`, creating its folder.
+    ///
+    /// # Errors
+    /// When the folder or file can't be written.
+    pub fn save(&self, path: &Path) -> Result<(), String> {
+        let write = || -> std::io::Result<()> {
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            std::fs::write(path, serde_json::to_vec_pretty(self)?)
+        };
+        write().map_err(|e| format!("can't save {}: {e}", path.display()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir()
+            .join(format!("parcel-settings-{name}-{}", std::process::id()))
+            .join("settings.json")
+    }
+
+    #[test]
+    fn a_missing_file_gives_the_defaults() {
+        let s = Settings::load(&temp("missing")).unwrap();
+        assert_eq!(s, Settings::default());
+        assert_eq!(
+            (s.theme, s.graph, s.palette),
+            (Theme::System, GraphMode::Apps, Palette::Postal)
+        );
+    }
+
+    #[test]
+    fn settings_round_trip() {
+        let path = temp("round");
+        let s = Settings {
+            theme: Theme::Light,
+            graph: GraphMode::Two,
+            palette: Palette::Vivid,
+        };
+        s.save(&path).unwrap();
+        let back = Settings::load(&path);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+        assert_eq!(back, Ok(s));
+    }
+
+    #[test]
+    fn missing_fields_take_their_default() {
+        let s: Settings = serde_json::from_str(r#"{"palette":"vivid"}"#).unwrap();
+        assert_eq!(
+            s,
+            Settings {
+                palette: Palette::Vivid,
+                ..Settings::default()
+            }
+        );
+    }
+
+    #[test]
+    fn a_broken_file_is_an_error() {
+        let path = temp("broken");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "{ not json").unwrap();
+        let r = Settings::load(&path);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+        assert!(r.is_err());
+    }
+}

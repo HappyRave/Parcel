@@ -330,6 +330,9 @@ mod tests {
                     ..AppRate::default()
                 }],
             },
+            other => Reply::Error {
+                message: format!("{other:?}"),
+            },
         })
     }
 
@@ -416,7 +419,7 @@ mod tests {
         let (a, b) = asking.await.unwrap();
         let name_of = |r: Reply| match r {
             Reply::Usage { apps } => apps[0].name.clone(),
-            Reply::Error { message } => panic!("{message}"),
+            other => panic!("{other:?}"),
         };
         assert_eq!(name_of(a.unwrap()), "1-2");
         assert_eq!(name_of(b.unwrap()), "3-4");

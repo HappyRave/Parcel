@@ -9,18 +9,21 @@
     type LiveView,
     type ServiceState,
   } from "$lib/api";
+  import Settings from "$lib/chrome/Settings.svelte";
   import TitleBar from "$lib/chrome/TitleBar.svelte";
   import History from "$lib/history/History.svelte";
   import AppList from "$lib/live/AppList.svelte";
   import HostTable from "$lib/live/HostTable.svelte";
   import Kpis from "$lib/live/Kpis.svelte";
   import LiveGraph from "$lib/live/LiveGraph.svelte";
+  import { followSettings } from "$lib/settings.svelte";
 
   const tabs = ["Live", "Map", "Flow", "History"] as const;
 
   let tab = $state<(typeof tabs)[number]>("Live");
   let service = $state<ServiceState>({ state: "connecting" });
   let live = $state<LiveView | null>(null);
+  let settingsOpen = $state(false);
 
   const selectedName = $derived(live?.apps.find((a) => a.path === live?.selected)?.name ?? "");
   const npcap = $derived(service.state === "connected" && service.capture.npcap);
@@ -28,12 +31,19 @@
   onMount(() => {
     const stops = [onService((s) => (service = s)), onLive((v) => (live = v))];
     serviceState().then((s) => (service = s));
-    return () => stops.forEach((p) => p.then((stop) => stop()));
+    const stopSettings = followSettings();
+    return () => {
+      stops.forEach((p) => p.then((stop) => stop()));
+      stopSettings();
+    };
   });
 </script>
 
 <div class="app">
-  <TitleBar {tabs} bind:tab {service} />
+  <TitleBar {tabs} bind:tab {service} {settingsOpen} onsettings={() => (settingsOpen = !settingsOpen)} />
+  {#if settingsOpen}
+    <Settings {service} onclose={() => (settingsOpen = false)} />
+  {/if}
 
   {#if service.state === "offline"}
     <div class="banner">Not recording: {service.reason}.</div>
@@ -63,6 +73,7 @@
 
 <style>
   .app {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100%;

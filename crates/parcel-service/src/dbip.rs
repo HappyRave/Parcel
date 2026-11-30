@@ -1,8 +1,8 @@
 use std::fs::File;
 use std::io::{self, BufWriter};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::sync::{Arc, RwLock};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use flate2::read::GzDecoder;
@@ -12,18 +12,43 @@ const KINDS: [&str; 2] = ["city", "asn"];
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 const BASE_URL: &str = "https://download.db-ip.com/free";
 
-/// Keeps `geo` loaded from `dir` and fetches each new month's DB-IP Lite files, until `stop`
-/// is dropped. The downloads go through Parcel's own capture and show as Parcel's traffic.
-pub fn keep_updated(dir: &Path, geo: &RwLock<Geo>, stop: &Receiver<()>) {
+/// The DB-IP side of the settings sheet.
+#[derive(Debug, Default, Clone)]
+pub struct GeoState {
+    /// `YYYY-MM` of the city file in use.
+    pub month: Option<String>,
+    pub checking: bool,
+    pub error: Option<String>,
+}
+
+/// Keeps `geo` loaded from `dir` and fetches each new month's DB-IP Lite files, checking daily
+/// and whenever `wake` gets a message, until `wake`'s senders are dropped. The downloads go
+/// through Parcel's own capture and show as Parcel's traffic.
+pub fn keep_updated(dir: &Path, geo: &RwLock<Geo>, state: &Mutex<GeoState>, wake: &Receiver<()>) {
     *geo.write().expect("geo lock") = load(dir);
     loop {
-        if refresh(dir) {
+        state.lock().expect("geo state lock").checking = true;
+        let (changed, error) = refresh(dir);
+        if changed {
             *geo.write().expect("geo lock") = load(dir);
             prune(dir);
         }
-        match stop.recv_timeout(CHECK_EVERY) {
-            Err(RecvTimeoutError::Timeout) => {}
-            Ok(()) | Err(RecvTimeoutError::Disconnected) => return,
+        *state.lock().expect("geo state lock") = GeoState {
+            month: month_in_use(dir),
+            checking: false,
+            error,
+        };
+        // Pokes that came in during this check are answered by it.
+        loop {
+            match wake.try_recv() {
+                Ok(()) => {}
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => return,
+            }
+        }
+        match wake.recv_timeout(CHECK_EVERY) {
+            Ok(()) | Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
         }
     }
 }
@@ -32,9 +57,21 @@ pub fn keep_updated(dir: &Path, geo: &RwLock<Geo>, stop: &Receiver<()>) {
 pub fn spawn(
     dir: PathBuf,
     geo: Arc<RwLock<Geo>>,
-    stop: Receiver<()>,
+    state: Arc<Mutex<GeoState>>,
+    wake: Receiver<()>,
 ) -> std::thread::JoinHandle<()> {
-    std::thread::spawn(move || keep_updated(&dir, &geo, &stop))
+    std::thread::spawn(move || keep_updated(&dir, &geo, &state, &wake))
+}
+
+/// `YYYY-MM` of the newest city file in `dir`.
+fn month_in_use(dir: &Path) -> Option<String> {
+    let path = newest(dir, "city")?;
+    let name = path.file_name()?.to_str()?;
+    Some(
+        name.strip_prefix("dbip-city-lite-")?
+            .strip_suffix(".mmdb")?
+            .to_owned(),
+    )
 }
 
 fn file_name(kind: &str, (year, month): (i64, u32)) -> String {
@@ -74,10 +111,11 @@ fn load(dir: &Path) -> Geo {
 }
 
 /// Downloads this month's files when missing, falling back to last month's early in a month
-/// before DB-IP publishes. Returns whether anything new arrived.
-fn refresh(dir: &Path) -> bool {
+/// before DB-IP publishes. Returns whether anything new arrived, and the first failure.
+fn refresh(dir: &Path) -> (bool, Option<String>) {
     let this = month_of(SystemTime::now());
     let mut changed = false;
+    let mut error = None;
     for kind in KINDS {
         let have =
             newest(dir, kind).and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
@@ -94,12 +132,13 @@ fn refresh(dir: &Path) -> bool {
                 Ok(false) => {}
                 Err(e) => {
                     tracing::error!("DB-IP: downloading {want}: {e}");
+                    error.get_or_insert_with(|| format!("downloading {want}: {e}"));
                     break;
                 }
             }
         }
     }
-    changed
+    (changed, error)
 }
 
 /// `Ok(false)` when DB-IP has no file for that month (yet).
@@ -231,5 +270,19 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(city.ends_with("dbip-city-lite-2026-10.mmdb"), "{city:?}");
         assert!(asn.ends_with("dbip-asn-lite-2026-11.mmdb"), "{asn:?}");
+    }
+
+    #[test]
+    fn month_in_use_reads_the_newest_city_file() {
+        let dir = std::env::temp_dir().join(format!("parcel-dbip-month-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let empty = month_in_use(&dir);
+        for n in ["dbip-city-lite-2026-10.mmdb", "dbip-asn-lite-2026-11.mmdb"] {
+            File::create(dir.join(n)).unwrap();
+        }
+        let month = month_in_use(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(empty, None);
+        assert_eq!(month.as_deref(), Some("2026-10"));
     }
 }

@@ -1,15 +1,24 @@
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use parcel_ipc::frame::Error;
-use parcel_ipc::messages::{AppRate, Capture, Reply, Request};
+use parcel_ipc::messages::{AppRate, Capture, Reply, Request, Status};
 use parcel_ipc::pipe::{Connection, PIPE_NAME, Requester};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::live::{Live, local_midnight};
+use crate::settings::Settings;
 
 mod live;
+mod settings;
+
+/// The settings sheet's choices and where they're saved.
+struct Prefs {
+    path: PathBuf,
+    current: Mutex<Settings>,
+}
 
 /// The UI's link to `parcel-service`, mirrored to the frontend as the `service` event.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -31,20 +40,70 @@ fn service_state(link: State<'_, Link>) -> ServiceState {
     link.state.lock().expect("link lock").clone()
 }
 
-/// History totals per app and host between two times (ms since the epoch), busiest first.
-#[tauri::command]
-async fn usage(link: State<'_, Link>, from: u64, to: u64) -> Result<Vec<AppRate>, String> {
-    let requester = link
-        .requester
+fn requester(link: &Link) -> Result<Requester, String> {
+    link.requester
         .lock()
         .expect("link lock")
         .clone()
-        .ok_or("the service isn't connected")?;
-    match requester.request(Request::Usage { from, to }).await {
+        .ok_or_else(|| "the service isn't connected".to_owned())
+}
+
+/// History totals per app and host between two times (ms since the epoch), busiest first.
+#[tauri::command]
+async fn usage(link: State<'_, Link>, from: u64, to: u64) -> Result<Vec<AppRate>, String> {
+    match requester(&link)?.request(Request::Usage { from, to }).await {
         Ok(Reply::Usage { apps }) => Ok(apps),
         Ok(Reply::Error { message }) => Err(message),
+        Ok(other) => Err(format!("unexpected reply {other:?}")),
         Err(e) => Err(e.to_string()),
     }
+}
+
+async fn ask_status(requester: &Requester, request: Request) -> Result<Status, String> {
+    match requester.request(request).await {
+        Ok(Reply::Status(status)) => Ok(status),
+        Ok(Reply::Error { message }) => Err(message),
+        Ok(other) => Err(format!("unexpected reply {other:?}")),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// DB-IP month and history size, for the settings sheet.
+#[tauri::command]
+async fn status(link: State<'_, Link>) -> Result<Status, String> {
+    ask_status(&requester(&link)?, Request::Status).await
+}
+
+/// Starts a DB-IP check; poll `status` until `geoChecking` clears.
+#[tauri::command]
+async fn update_geo(link: State<'_, Link>) -> Result<Status, String> {
+    ask_status(&requester(&link)?, Request::UpdateGeo).await
+}
+
+/// Deletes all recorded history, then refreshes the Live tab's "today".
+#[tauri::command]
+async fn clear_history(app: AppHandle) -> Result<Status, String> {
+    let requester = requester(&app.state::<Link>())?;
+    let status = ask_status(&requester, Request::ClearHistory).await?;
+    if let Err(e) = refresh_today(&app, &requester).await {
+        eprintln!("today's totals after clearing: {e}");
+    }
+    emit_live(&app);
+    Ok(status)
+}
+
+#[tauri::command]
+fn get_settings(prefs: State<'_, Prefs>) -> Settings {
+    *prefs.current.lock().expect("prefs lock")
+}
+
+/// Saves the settings and tells every window.
+#[tauri::command]
+fn set_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
+    let prefs = app.state::<Prefs>();
+    settings.save(&prefs.path)?;
+    *prefs.current.lock().expect("prefs lock") = settings;
+    app.emit("settings", settings).map_err(|e| e.to_string())
 }
 
 /// Picks the app whose hosts the Live tab lists; `None` follows the busiest.
@@ -92,28 +151,33 @@ fn local_offset() -> i64 {
     time::UtcOffset::current_local_offset().map_or(0, |o| i64::from(o.whole_seconds()))
 }
 
+/// Sets the Live tab's "today" totals from history. `Err` only when the link failed.
+async fn refresh_today(app: &AppHandle, requester: &Requester) -> Result<(), Error> {
+    let now = now_millis();
+    // History holds whole minutes; ticks after the minute's start are added live.
+    let as_of = now / 60_000 * 60_000;
+    let from = local_midnight(now, local_offset());
+    match requester.request(Request::Usage { from, to: now }).await? {
+        Reply::Usage { apps } => {
+            let down = apps.iter().map(|a| a.down).sum();
+            let up = apps.iter().map(|a| a.up).sum();
+            app.state::<Link>()
+                .live
+                .lock()
+                .expect("live lock")
+                .set_today(down, up, as_of);
+        }
+        other => eprintln!("today's totals: {other:?}"),
+    }
+    Ok(())
+}
+
 /// Keeps the Live tab's "today" totals in step with history, once a minute.
 async fn follow_today(app: AppHandle, requester: Requester) {
     loop {
-        let now = now_millis();
-        // History holds whole minutes; ticks after the minute's start are added live.
-        let as_of = now / 60_000 * 60_000;
-        let from = local_midnight(now, local_offset());
-        match requester.request(Request::Usage { from, to: now }).await {
-            Ok(Reply::Usage { apps }) => {
-                let down = apps.iter().map(|a| a.down).sum();
-                let up = apps.iter().map(|a| a.up).sum();
-                app.state::<Link>()
-                    .live
-                    .lock()
-                    .expect("live lock")
-                    .set_today(down, up, as_of);
-            }
-            Ok(Reply::Error { message }) => eprintln!("today's totals: {message}"),
-            Err(e) => {
-                eprintln!("today's totals: {e}");
-                return;
-            }
+        if let Err(e) = refresh_today(&app, &requester).await {
+            eprintln!("today's totals: {e}");
+            return;
         }
         tokio::time::sleep(Duration::from_secs(60)).await;
     }
@@ -193,10 +257,28 @@ pub fn run() {
             live: Mutex::new(Live::default()),
         })
         .setup(|app| {
+            let path = app.path().app_config_dir()?.join("settings.json");
+            let settings = Settings::load(&path).unwrap_or_else(|e| {
+                eprintln!("settings: {e}; using the defaults");
+                Settings::default()
+            });
+            app.manage(Prefs {
+                path,
+                current: Mutex::new(settings),
+            });
             tauri::async_runtime::spawn(keep_linked(app.handle().clone()));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![service_state, usage, select_app])
+        .invoke_handler(tauri::generate_handler![
+            service_state,
+            usage,
+            select_app,
+            status,
+            update_geo,
+            clear_history,
+            get_settings,
+            set_settings
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Parcel");
 }

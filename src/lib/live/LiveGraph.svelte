@@ -1,6 +1,7 @@
 <script lang="ts">
   import { paint, type Graph } from "$lib/api";
   import { clock, rate } from "$lib/format";
+  import { change, settings } from "$lib/settings.svelte";
 
   let { graph }: { graph: Graph } = $props();
 
@@ -12,7 +13,7 @@
   const U_EXT = H - MID - FOOT;
   const TICKS = ["-5:00", "-4:00", "-3:00", "-2:00", "-1:00", "now"];
 
-  let mode = $state<"apps" | "two">("apps");
+  const mode = $derived(settings.graph);
   let width = $state(0);
   let hover = $state<number | null>(null);
 
@@ -66,8 +67,8 @@
     {/if}
   </div>
   <div class="bar">
-    <button class:on={mode === "apps"} onclick={() => (mode = "apps")}>by app</button>
-    <button class:on={mode === "two"} onclick={() => (mode = "two")}>2 colours</button>
+    <button class:on={mode === "apps"} onclick={() => change({ graph: "apps" })}>by app</button>
+    <button class:on={mode === "two"} onclick={() => change({ graph: "two" })}>2 colours</button>
     <span class="gap"></span>
     <button class="on">5m</button>
     {#each ["1h", "24h", "30d"] as r (r)}
