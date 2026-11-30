@@ -34,6 +34,22 @@
 
   // Looked up on click, not at creation: there is no Tauri window in `pnpm dev`'s browser.
   const win = () => getCurrentWindow();
+
+  let maximized = $state(false);
+  $effect(() => {
+    if (!(window as unknown as { __TAURI_INTERNALS__?: { metadata?: unknown } }).__TAURI_INTERNALS__?.metadata) {
+      return;
+    }
+    const w = win();
+    const sync = async () => {
+      maximized = await w.isMaximized();
+    };
+    void sync();
+    const unlisten = w.onResized(sync);
+    return () => {
+      void unlisten.then((f) => f());
+    };
+  });
 </script>
 
 <header class="title" data-tauri-drag-region>
@@ -57,9 +73,11 @@
   </div>
   <div class="spacer" data-tauri-drag-region></div>
   <button class="wbtn gear" class:on={settingsOpen} aria-label="Settings" onclick={onsettings}>&#9881;</button>
-  <button class="wbtn" aria-label="Minimize" onclick={() => win().minimize()}>&#8211;</button>
-  <button class="wbtn" aria-label="Maximize" onclick={() => win().toggleMaximize()}>&#9633;</button>
-  <button class="wbtn close" aria-label="Close" onclick={() => win().close()}>&#10005;</button>
+  <button class="wbtn caption" aria-label="Minimize" onclick={() => win().minimize()}>&#xE921;</button>
+  <button class="wbtn caption" aria-label={maximized ? "Restore" : "Maximize"} onclick={() => win().toggleMaximize()}>
+    {maximized ? "" : ""}
+  </button>
+  <button class="wbtn caption close" aria-label="Close" onclick={() => win().close()}>&#xE8BB;</button>
 </header>
 
 <style>
@@ -139,6 +157,12 @@
     background: none;
     border: 0;
     font: 13px var(--ui);
+  }
+  /* Windows' own caption glyphs and button size (46 px), as on a native title bar. */
+  .wbtn.caption {
+    width: 46px;
+    color: var(--ink);
+    font: 10px "Segoe Fluent Icons", "Segoe MDL2 Assets";
   }
   .wbtn:hover {
     background: var(--raise);
