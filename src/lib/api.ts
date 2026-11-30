@@ -265,6 +265,74 @@ export interface MapHostRow {
   up: number;
 }
 
+export type FlowGroup = "services" | "networks" | "countries";
+export type FlowDir = "both" | "down" | "up";
+export type FlowPick =
+  | { kind: "edge"; app: string; target: string }
+  | { kind: "app"; app: string }
+  | { kind: "target"; target: string };
+
+export interface FlowView {
+  range: Range;
+  group: FlowGroup;
+  dir: FlowDir;
+  totalDown: number;
+  totalUp: number;
+  appCount: number;
+  targetCount: number;
+  left: FlowNode[];
+  right: FlowNode[];
+  edges: FlowEdge[];
+  selected: FlowDetail | null;
+}
+
+export interface FlowNode {
+  id: string;
+  name: string;
+  iconKey: string | null;
+  color: number | null;
+  value: number;
+  down: number;
+  up: number;
+  isOther: boolean;
+}
+
+export interface FlowEdge {
+  from: string;
+  to: string;
+  color: number | null;
+  value: number;
+  down: number;
+  up: number;
+}
+
+export interface FlowDetail {
+  pick: FlowPick;
+  leftLabel: string;
+  leftIcon: string | null;
+  leftColor: number | null;
+  rightLabel: string;
+  rightIcon: string | null;
+  rightColor: number | null;
+  down: number;
+  up: number;
+  packets: number;
+  hosts: FlowHostRow[];
+}
+
+export interface FlowHostRow {
+  host: string;
+  service: string | null;
+  color: number | null;
+  country: string | null;
+  city: string | null;
+  appName: string;
+  network: string | null;
+  packets: number;
+  down: number;
+  up: number;
+}
+
 export interface Settings {
   theme: Theme;
   graph: GraphMode;
@@ -279,6 +347,7 @@ export interface Commands {
   select_app: (args: { path: string | null }) => void;
   set_range: (args: { range: Range }) => void;
   map_view: (args: { range: Range; appFilter: string | null }) => MapView;
+  flow_view: (args: { range: Range; group: FlowGroup; dir: FlowDir; pick: FlowPick | null }) => FlowView;
   home_presets: () => HomeLocation[];
   status: () => Status;
   update_geo: () => Status;
@@ -321,6 +390,10 @@ export const mapView = (range: Range, appFilter: string | null) =>
 
 /** Curated offline city presets for the Map home pin. */
 export const homePresets = () => invoke<HomeLocation[]>("home_presets");
+
+/** 2-column Sankey flows and host breakdown for the Flow tab. */
+export const flowView = (range: Range, group: FlowGroup, dir: FlowDir, pick: FlowPick | null) =>
+  invoke<FlowView>("flow_view", { range, group, dir, pick });
 
 /** DB-IP month and history size. */
 export const status = () => invoke<Status>("status");

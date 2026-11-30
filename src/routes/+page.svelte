@@ -14,6 +14,7 @@
   import Setup from "$lib/setup/Setup.svelte";
   import TitleBar from "$lib/chrome/TitleBar.svelte";
   import History from "$lib/history/History.svelte";
+  import Flow from "$lib/flow/Flow.svelte";
   import Map from "$lib/map/Map.svelte";
   import AppList from "$lib/live/AppList.svelte";
   import HostTable from "$lib/live/HostTable.svelte";
@@ -104,6 +105,8 @@
     {/if}
   {:else if tab === "Map"}
     <Map {service} />
+  {:else if tab === "Flow"}
+    <Flow {service} />
   {:else if tab === "History"}
     <History />
   {:else}

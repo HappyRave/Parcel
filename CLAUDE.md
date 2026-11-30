@@ -15,7 +15,7 @@ SQLite. The app's Live tab is the R3 home mock: custom title bar (tabs, npcap / 
 pills, own window buttons), KPI row, the mirrored by-app graph over 5 minutes (H3 scales, by app
 | 2 colours, hover tooltip), apps over 5 minutes and the picked app's hosts (icon tiles,
 stamps, network, packets, 60 s sparkline). The S1 settings sheet, History Y1, the icon tiles,
-first run (R7 W1) and Map (R8 A1 dot-matrix) work. Not built: Flow, tray flyout, the NSIS
+first run (R7 W1), Map (R8 A1 dot-matrix) and Flow (R8 F1) work. Not built: tray flyout, the NSIS
 installer's service registration. Update this file as pieces land.
 
 First run (R7 W1, built 2026-11-30): `src-tauri/src/setup.rs` turns the link, the service's
@@ -397,8 +397,9 @@ Design rounds live on `design/lab/index.html` (`design-round` skill), never deci
     Parcel` with `"Capture service keeps recording."` (`"your picks"`). Came along as drawn: tray
     icon status badges (`capturing` / amber `ETW only` / red `offline`), live `↓/↑` tooltip,
     2-colour graph mode support. Rejected: `M3a` glance-only, `M3c` 460 px split card.
-  - **Not applied yet:** Flow and tray flyout are not built yet; Map (`A1` dot-matrix + `Active`
-    default, DB-IP `lat`/`lon` in `geo.rs` + `store.rs`, `PROTOCOL = 12`, offline home pin in
-    `home.rs` + `settings.home`) landed 2026-11-30.
+  - **Not applied yet:** tray flyout is not built yet; Map (`A1` dot-matrix + `Active` default,
+    DB-IP `lat`/`lon` in `geo.rs` + `store.rs`, `PROTOCOL = 12`, offline home pin in `home.rs` +
+    `settings.home`) and Flow (`F1` 2-column Sankey + host inspector in `flow.rs` + `lib/flow/`)
+    landed 2026-11-30.
 - **Parcel's own traffic (decided 2026-11-23):** the owner: "Parcel's own favicon traffic is shown as
   Parcel's traffic". Parcel is listed like any other app.

@@ -5,6 +5,14 @@ import type {
   CityNode,
   Commands,
   CountryGroup,
+  FlowDetail,
+  FlowDir,
+  FlowEdge,
+  FlowGroup,
+  FlowHostRow,
+  FlowNode,
+  FlowPick,
+  FlowView,
   HistoryView,
   HomeLocation,
   HostRow,
@@ -248,6 +256,7 @@ export function installMock() {
       void emit("live", view());
     },
     map_view: ({ range: r, appFilter }) => mockMapView(r, appFilter, settings.home, series),
+    flow_view: ({ range: r, group, dir, pick }) => mockFlowView(r, group, dir, pick),
     home_presets: () => MOCK_HOMES,
     status: () => ({ ...status }),
     update_geo: () => {
@@ -576,5 +585,112 @@ function mockMapView(
     maxDistanceKm: cities.length > 0 ? Math.max(...cities.map((c) => c.distanceKm)) : null,
     remoteHosts: remoteSet.size,
     countryCount: countries.length,
+  };
+}
+
+function mockFlowView(range: Range, group: FlowGroup, dir: FlowDir, pick: FlowPick | null): FlowView {
+  const scale = range === "5m" ? 300 : range === "1h" ? 3600 : range === "24h" ? 86400 : 2_592_000;
+  const val = (d: number, u: number) => (dir === "both" ? d + u : dir === "down" ? d : u);
+  const targetOf = (h: MockHost) => {
+    if (group === "services") return { id: h.service ?? h.host, name: h.service ?? h.host, iconKey: h.service, color: h.color };
+    if (group === "networks") {
+      const name = h.service === "Local network" ? "Local network" : h.network ?? "Unknown network";
+      return { id: name, name, iconKey: null, color: h.color };
+    }
+    const id = h.country ?? "Local network";
+    return { id, name: h.country ? (MOCK_COUNTRIES[h.country] ?? h.country) : "Local network", iconKey: h.country, color: h.color };
+  };
+
+  let totalDown = 0;
+  let totalUp = 0;
+  const leftMap = new Map<string, FlowNode>();
+  const rightMap = new Map<string, FlowNode>();
+  const edgeMap = new Map<string, FlowEdge>();
+  const raw: { appPath: string; appName: string; appColor: number; targetId: string; h: MockHost; down: number; up: number; packets: number }[] = [];
+
+  for (const a of APPS) {
+    for (const h of a.hosts) {
+      const down = Math.round(2_100_000 * scale * a.down * h.share);
+      const up = Math.round(96_000 * scale * a.up * h.share);
+      const v = val(down, up);
+      if (v === 0) continue;
+      totalDown += down;
+      totalUp += up;
+      const t = targetOf(h);
+      const ln = leftMap.get(a.path) ?? { id: a.path, name: a.name, iconKey: a.path, color: a.color, value: 0, down: 0, up: 0, isOther: false };
+      ln.value += v; ln.down += down; ln.up += up;
+      leftMap.set(a.path, ln);
+
+      const rn = rightMap.get(t.id) ?? { id: t.id, name: t.name, iconKey: t.iconKey, color: t.color, value: 0, down: 0, up: 0, isOther: false };
+      rn.value += v; rn.down += down; rn.up += up;
+      rightMap.set(t.id, rn);
+
+      const ek = `${a.path}->${t.id}`;
+      const e = edgeMap.get(ek) ?? { from: a.path, to: t.id, color: a.color, value: 0, down: 0, up: 0 };
+      e.value += v; e.down += down; e.up += up;
+      edgeMap.set(ek, e);
+
+      raw.push({ appPath: a.path, appName: a.name, appColor: a.color, targetId: t.id, h, down, up, packets: Math.round(down / 1300) });
+    }
+  }
+
+  const left = [...leftMap.values()].sort((a, b) => b.value - a.value);
+  const right = [...rightMap.values()].sort((a, b) => b.value - a.value);
+  const edges = [...edgeMap.values()].sort((a, b) => b.value - a.value);
+  const activePick: FlowPick | null =
+    pick ?? (edges[0] ? { kind: "edge", app: edges[0].from, target: edges[0].to } : null);
+
+  let selected: FlowDetail | null = null;
+  if (activePick) {
+    const matched = raw.filter((r) =>
+      activePick.kind === "edge"
+        ? r.appPath === activePick.app && r.targetId === activePick.target
+        : activePick.kind === "app"
+          ? r.appPath === activePick.app
+          : r.targetId === activePick.target,
+    );
+    const hosts: FlowHostRow[] = matched
+      .map((r) => ({
+        host: r.h.host,
+        service: r.h.service,
+        color: r.h.color,
+        country: r.h.country,
+        city: r.h.city,
+        appName: r.appName,
+        network: r.h.network,
+        packets: r.packets,
+        down: r.down,
+        up: r.up,
+      }))
+      .sort((a, b) => val(b.down, b.up) - val(a.down, a.up));
+    const ln = activePick.kind !== "target" ? leftMap.get(activePick.app) : undefined;
+    const rn = activePick.kind !== "app" ? rightMap.get(activePick.target) : undefined;
+    selected = {
+      pick: activePick,
+      leftLabel: ln ? ln.name : `${new Set(matched.map((m) => m.appPath)).size} apps`,
+      leftIcon: ln ? ln.iconKey : null,
+      leftColor: ln ? ln.color : null,
+      rightLabel: rn ? rn.name : `${new Set(matched.map((m) => m.targetId)).size} ${group}`,
+      rightIcon: rn ? rn.iconKey : null,
+      rightColor: rn ? rn.color : null,
+      down: matched.reduce((s, m) => s + m.down, 0),
+      up: matched.reduce((s, m) => s + m.up, 0),
+      packets: matched.reduce((s, m) => s + m.packets, 0),
+      hosts,
+    };
+  }
+
+  return {
+    range,
+    group,
+    dir,
+    totalDown,
+    totalUp,
+    appCount: left.length,
+    targetCount: right.length,
+    left,
+    right,
+    edges,
+    selected,
   };
 }

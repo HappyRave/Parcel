@@ -11,6 +11,7 @@ use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::flow::{FlowDir, FlowGroup, FlowPick, FlowView};
 use crate::history::HistoryView;
 use crate::home::HomeLocation;
 use crate::live::{Live, Range, local_midnight, merge_usage};
@@ -19,6 +20,7 @@ use crate::settings::Settings;
 use crate::setup::Setup;
 
 mod elevate;
+mod flow;
 mod history;
 mod home;
 mod icons;
@@ -204,6 +206,18 @@ async fn map_view(
         home_auto,
         rates,
     ))
+}
+
+#[tauri::command]
+async fn flow_view(
+    app: AppHandle,
+    range: Range,
+    group: FlowGroup,
+    dir: FlowDir,
+    pick: Option<FlowPick>,
+) -> Result<FlowView, String> {
+    let apps = range_apps(&app, range).await?;
+    Ok(flow::build(range, group, dir, &apps, pick))
 }
 
 /// Picks the app whose hosts the Live tab lists; `None` follows the busiest.
@@ -565,6 +579,7 @@ pub fn run() {
             select_app,
             set_range,
             map_view,
+            flow_view,
             home_presets,
             status,
             update_geo,
