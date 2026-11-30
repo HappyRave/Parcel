@@ -142,7 +142,7 @@ export function installMock() {
     ? { state: "offline", reason: "the service isn't running" }
     : { state: "connected", service: "mock service", capture: { npcap: true, etw: true } };
   let selected: string | null = null;
-  let settings: Settings = { theme: "system", graph: "apps", palette: "postal", home: null };
+  let settings: Settings = { theme: "system", graph: "apps", palette: "postal", home: null, skippedUpdate: null };
   const status: Status = {
     geoMonth: "2026-11",
     geoChecking: false,
@@ -278,6 +278,29 @@ export function installMock() {
       settings = s;
       void emit("settings", settings);
     },
+    update_check: () =>
+      new URLSearchParams(window.location.search).has("update")
+        ? {
+            version: "0.2.0",
+            current: "0.1.0",
+            notes: "Mock update notes.\n- Faster capture\n- Smaller installer",
+            installed: true,
+            page: "https://github.com/HappyRave/Parcel/releases/tag/v0.2.0",
+          }
+        : null,
+    update_install: () =>
+      new Promise<void>((resolve) => {
+        let downloaded = 0;
+        const total = 4_000_000;
+        const tick = setInterval(() => {
+          downloaded += 1_000_000;
+          void emit("update-progress", { downloaded, total });
+          if (downloaded >= total) {
+            clearInterval(tick);
+            resolve();
+          }
+        }, 300);
+      }),
   };
   mockIPC(
     (cmd, args) => {

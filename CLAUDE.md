@@ -15,8 +15,9 @@ SQLite. The app's Live tab is the R3 home mock: custom title bar (tabs, npcap / 
 pills, own window buttons), KPI row, the mirrored by-app graph over 5 minutes (H3 scales, by app
 | 2 colours, hover tooltip), apps over 5 minutes and the picked app's hosts (icon tiles,
 stamps, network, packets, 60 s sparkline). The S1 settings sheet, History Y1, the icon tiles,
-first run (R7 W1), Map (R8 A1 dot-matrix), Flow (R8 F1) and the tray flyout (R8 M3b) work. Not
-built: the NSIS installer's service registration. Update this file as pieces land.
+first run (R7 W1), Map (R8 A1 dot-matrix), Flow (R8 F1), the tray flyout (R8 M3b), the per-machine
+NSIS installer (registers/stops/removes the `Parcel` service) and the Tauri GitHub Releases updater
+work. Update this file as pieces land.
 
 First run (R7 W1, built 2026-11-30): `src-tauri/src/setup.rs` turns the link, the service's
 `Status` and the app's own jobs into a `SetupView` (service / npcap / geo steps: ready, needed
@@ -33,9 +34,10 @@ then opens it elevated and waits. A run that started without Npcap polls every 3
 (`npcap::ready`: wpcap.dll + the `npcap` driver running) and restarts its capture in-process
 with Npcap (`runner::session`; the live seconds survive, clients reconnect). DB-IP downloads
 report bytes (`Status.geo_progress`). Later, the "Not recording" banner opens the service step
-and the "ETW only" banner the Npcap step. `pnpm bundle` builds the release service and ships it
-as a Tauri sidecar (`tauri.bundle.conf.json`, `scripts/sidecar.mjs`); in dev the app finds it in
-`target\debug`. `/?mock&firstrun` runs the wizard against the fake backend.
+and the "ETW only" banner the Npcap step. `pnpm package` builds the release service, ships it as a
+Tauri sidecar (`tauri.bundle.conf.json`, `scripts/sidecar.mjs`), builds the signed NSIS installer,
+and writes `latest.json`; in dev the app finds the service in `target\debug`. `/?mock&firstrun` runs
+the wizard against the fake backend.
 
 Icons (R6 I3, built 2026-11-30): `Tile.svelte` shows an icon on a paper plate (apps ringed in
 their colour), a letter tile until it loads or when there is none, and asks again after a miss
@@ -164,7 +166,8 @@ target\debug\parcel-service.exe install   # admin: register + start the Parcel s
 cargo run -p parcel-service -- console --record events.jsonl   # also dump every Event (holds real hostnames: never commit one)
 pnpm tauri dev                           # the app, unelevated, connects to \\.\pipe\parcel
 pnpm dev                                 # UI only in a browser; open /?mock for the fake backend
-pnpm bundle                              # release NSIS bundle with parcel-service.exe as a sidecar
+pnpm package [-Notes "..."]              # signed per-machine NSIS installer + sidecar + latest.json
+pnpm release -Version x.y.z -Notes "..." # checks, optional bump, build, GitHub release + verify
 cargo test --workspace; pnpm test; pnpm check
 cargo fmt --all; cargo clippy --workspace --all-targets
 ```
@@ -208,15 +211,18 @@ crates/parcel-service   binary; main.rs parses console / install / uninstall / r
 src-tauri               keeps one pipe Connection, live.rs builds the Live view, history.rs the
                         History bars, settings.rs the saved settings, icons.rs exe icons and the
                         `icon` URI scheme (in lib.rs), setup.rs the first-run wizard, elevate.rs
-                        UAC launches; emits `live`, `service`,
-                        `settings`; commands `service_state`, `history`, `usage`, `select_app`, `set_range`, `status`, `update_geo`,
+                        UAC launches, updater.rs GitHub Releases update checks/installs; emits
+                        `live`, `service`, `settings`, `update-progress`; commands `service_state`,
+                        `history`, `usage`, `select_app`, `set_range`, `status`, `update_geo`,
                         `clear_history`, `get_settings`, `set_settings`, `setup_view`,
-                        `finish_setup`, `install_service`, `install_npcap`;
-                        window decorations off (custom title bar)
+                        `finish_setup`, `install_service`, `install_npcap`, `update_check`,
+                        `update_install`; windows/hooks.nsh registers/stops/removes the `Parcel`
+                        service in the perMachine NSIS installer; window decorations off
 src/                    lib/api.ts wraps invoke/listen; lib/dev/mock.ts (fake backend);
                         lib/settings.svelte.ts (settings state, theme + palette on <html>);
+                        lib/updates.svelte.ts (startup + manual update check state);
                         lib/setup/ Setup, Rail (first-run wizard);
-                        routes/+page.svelte; lib/chrome/ TitleBar, Settings; lib/live/ Kpis,
+                        routes/+page.svelte; lib/chrome/ TitleBar, Settings, UpdateDialog; lib/live/ Kpis,
                         LiveGraph, AppList, HostTable, Tile (Live tab), Apps.svelte (History's
                         tables); lib/history/ History (bars + tables), HistoryGraph
 spikes/                 throwaway research code, not in the workspace

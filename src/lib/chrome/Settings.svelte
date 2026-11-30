@@ -14,6 +14,7 @@
   } from "$lib/api";
   import { bytes } from "$lib/format";
   import { change, settings } from "$lib/settings.svelte";
+  import { checkForUpdates, updates } from "$lib/updates.svelte";
 
   let { service, onclose }: { service: ServiceState; onclose: () => void } = $props();
 
@@ -181,6 +182,17 @@
     {#if failure}
       <div class="note bad failure">{failure}</div>
     {/if}
+
+    <div class="sethead">APP</div>
+    <div class="setrow">
+      <div>
+        Updates
+        <div class="note">{updates.result ?? (version ? `Parcel ${version}` : "GitHub Releases")}</div>
+      </div>
+      <button class="btn" disabled={updates.checking} onclick={() => checkForUpdates(true)}>
+        {updates.checking ? "Checking…" : "Check for updates"}
+      </button>
+    </div>
 
     <div class="foot">
       Parcel {version} ·

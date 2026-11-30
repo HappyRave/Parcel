@@ -29,6 +29,7 @@ mod map;
 mod settings;
 mod setup;
 mod tray;
+mod updater;
 
 /// The settings sheet's choices and where they're saved.
 struct Prefs {
@@ -556,6 +557,7 @@ async fn keep_linked(app: AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol("icon", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
             let path = request.uri().path().to_owned();
@@ -564,6 +566,7 @@ pub fn run() {
             });
         })
         .manage(IconCache::default())
+        .manage(updater::PendingUpdate::default())
         .manage(Link {
             state: Mutex::new(ServiceState::Connecting),
             requester: Mutex::new(None),
@@ -617,7 +620,9 @@ pub fn run() {
             setup::setup_view,
             setup::finish_setup,
             setup::install_service,
-            setup::install_npcap
+            setup::install_npcap,
+            updater::update_check,
+            updater::update_install
         ])
         .run(tauri::generate_context!())
         .expect("error while running Parcel");

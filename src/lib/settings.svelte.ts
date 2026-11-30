@@ -5,7 +5,13 @@ export const resolveTheme = (theme: Theme, systemLight: boolean): "dark" | "ligh
   theme === "system" ? (systemLight ? "light" : "dark") : theme;
 
 /** The settings as last saved; read anywhere, change through `change`. */
-export const settings = $state<Settings>({ theme: "system", graph: "apps", palette: "postal", home: null });
+export const settings = $state<Settings>({
+  theme: "system",
+  graph: "apps",
+  palette: "postal",
+  home: null,
+  skippedUpdate: null,
+});
 
 const lightQuery = () => window.matchMedia("(prefers-color-scheme: light)");
 

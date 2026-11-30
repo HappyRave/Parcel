@@ -371,6 +371,20 @@ export interface Settings {
   graph: GraphMode;
   palette: Palette;
   home: HomeLocation | null;
+  skippedUpdate: string | null;
+}
+
+export interface UpdateInfo {
+  version: string;
+  current: string;
+  notes: string | null;
+  installed: boolean;
+  page: string;
+}
+
+export interface UpdateProgress {
+  downloaded: number;
+  total: number | null;
 }
 
 export interface Commands {
@@ -395,6 +409,8 @@ export interface Commands {
   finish_setup: () => void;
   install_service: () => void;
   install_npcap: () => void;
+  update_check: (args: { manual: boolean }) => UpdateInfo | null;
+  update_install: () => void;
 }
 
 /** The CSS colour for a palette index. */
@@ -482,6 +498,18 @@ export const installService = () => invoke<void>("install_service");
 
 /** Downloads Npcap's installer and opens it; `setupView` follows it. */
 export const installNpcap = () => invoke<void>("install_npcap");
+
+/** Checks for a newer GitHub release; debug builds skip startup checks unless `manual`. */
+export const updateCheck = (manual: boolean) => invoke<UpdateInfo | null>("update_check", { manual });
+
+/** Downloads and runs the NSIS installer, restarting Parcel on success. */
+export const updateInstall = () => invoke<void>("update_install");
+
+export const onUpdateProgress = (cb: (progress: UpdateProgress) => void): Promise<UnlistenFn> =>
+  listen<UpdateProgress>("update-progress", (e) => cb(e.payload));
+
+/** Opens the GitHub release page for uninstalled builds. */
+export const openReleasePage = (url: string) => openUrl(url);
 
 export const onSettings =(cb: (settings: Settings) => void): Promise<UnlistenFn> =>
   listen<Settings>("settings", (e) => cb(e.payload));

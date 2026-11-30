@@ -14,6 +14,7 @@
   import Settings from "$lib/chrome/Settings.svelte";
   import Setup from "$lib/setup/Setup.svelte";
   import TitleBar from "$lib/chrome/TitleBar.svelte";
+  import UpdateDialog from "$lib/chrome/UpdateDialog.svelte";
   import History from "$lib/history/History.svelte";
   import Flow from "$lib/flow/Flow.svelte";
   import Map from "$lib/map/Map.svelte";
@@ -22,6 +23,7 @@
   import Kpis from "$lib/live/Kpis.svelte";
   import LiveGraph from "$lib/live/LiveGraph.svelte";
   import { followSettings } from "$lib/settings.svelte";
+  import { checkForUpdates, dismissOffer, skipOffer, updates } from "$lib/updates.svelte";
 
   const tabs = ["Live", "Map", "Flow", "History"] as const;
 
@@ -77,6 +79,7 @@
     serviceState().then((s) => (service = s));
     const stopSettings = followSettings();
     const stopDeciding = decideFirstRun();
+    void checkForUpdates(false);
     return () => {
       stops.forEach((p) => p.then((stop) => stop()));
       stopSettings();
@@ -89,6 +92,9 @@
   <TitleBar tabs={wizard ? [] : tabs} bind:tab {service} {settingsOpen} onsettings={() => (settingsOpen = !settingsOpen)} />
   {#if settingsOpen}
     <Settings {service} onclose={() => (settingsOpen = false)} />
+  {/if}
+  {#if updates.offer}
+    <UpdateDialog offer={updates.offer} onskip={skipOffer} onlater={dismissOffer} />
   {/if}
 
   {#if service.state === "offline" && !wizard}

@@ -42,6 +42,7 @@ pub struct Settings {
     pub graph: GraphMode,
     pub palette: Palette,
     pub home: Option<HomeLocation>,
+    pub skipped_update: Option<String>,
 }
 
 impl Settings {
@@ -106,6 +107,7 @@ mod tests {
                 lat: 51.22,
                 lon: 4.40,
             }),
+            skipped_update: Some("0.2.0".into()),
         };
         s.save(&path).unwrap();
         let back = Settings::load(&path);
