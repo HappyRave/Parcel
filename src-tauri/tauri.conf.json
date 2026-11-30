@@ -19,6 +19,18 @@
         "minWidth": 900,
         "minHeight": 560,
         "decorations": false
+      },
+      {
+        "label": "tray",
+        "title": "Parcel",
+        "url": "/tray",
+        "width": 380,
+        "height": 400,
+        "resizable": false,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false
       }
     ],
     "security": {

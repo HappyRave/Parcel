@@ -26,6 +26,7 @@ import type {
   SetupView,
   Status,
   Step,
+  TrayView,
 } from "$lib/api";
 
 const WINDOW = 300;
@@ -258,6 +259,10 @@ export function installMock() {
     map_view: ({ range: r, appFilter }) => mockMapView(r, appFilter, settings.home, series),
     flow_view: ({ range: r, group, dir, pick }) => mockFlowView(r, group, dir, pick),
     home_presets: () => MOCK_HOMES,
+    tray_view: () => mockTrayView(series),
+    open_main: () => {},
+    resize_tray: () => {},
+    hide_tray: () => {},
     status: () => ({ ...status }),
     update_geo: () => {
       status.geoChecking = true;
@@ -298,6 +303,7 @@ export function installMock() {
     series.shift();
     series.push(next());
     void emit("live", view());
+    void emit("tray", mockTrayView(series));
   }, 1000);
 }
 
@@ -692,5 +698,57 @@ function mockFlowView(range: Range, group: FlowGroup, dir: FlowDir, pick: FlowPi
     right,
     edges,
     selected,
+  };
+}
+
+function mockTrayView(series: { d: number; u: number }[]): TrayView {
+  const s60 = series.slice(-60);
+  const at = Math.floor(Date.now() / 1000) * 1000;
+  const last = s60[s60.length - 1] ?? { d: 0, u: 0 };
+  const wobble = (k: number, i: number) => 1 + 0.35 * Math.sin(i / 9 + k * 2);
+  const per = APPS.map((a, k) => ({
+    down: s60.map((s, i) => s.d * a.down * wobble(k, i)),
+    up: s60.map((s, i) => s.u * a.up * wobble(k, i)),
+  }));
+  const sum = (v: number[]) => v.reduce((x, y) => x + y, 0);
+  const top = [0, 1, 2, 3];
+  const rest = [4, 5];
+  const fold = (pick: "down" | "up") => s60.map((_, i) => rest.reduce((s, k) => s + per[k][pick][i], 0));
+  return {
+    downRate: Math.round(last.d),
+    upRate: Math.round(last.u),
+    todayDown: 26_200_000_000,
+    todayUp: 1_410_000_000,
+    graph: {
+      start: at - 59_000,
+      step: 1000,
+      downMax: Math.max(1, ...s60.map((s) => s.d)),
+      upMax: Math.max(1, ...s60.map((s) => s.u)),
+      down: s60.map((s) => s.d),
+      up: s60.map((s) => s.u),
+      bands: [
+        ...top.map((k) => ({ name: APPS[k].name, color: APPS[k].color, down: per[k].down, up: per[k].up })),
+        { name: "other", color: null, down: fold("down"), up: fold("up") },
+      ],
+    },
+    apps: APPS.slice(0, 5).map((a, k) => {
+      const d = Math.round(sum(per[k].down));
+      const u = Math.round(sum(per[k].up));
+      return {
+        path: a.path,
+        name: a.name,
+        color: a.color,
+        down: d,
+        up: u,
+        hosts: a.hosts.slice(0, 3).map((h) => ({
+          host: h.host,
+          service: h.service,
+          color: h.color,
+          country: h.country,
+          down: Math.round(d * h.share),
+          up: Math.round(u * h.share),
+        })),
+      };
+    }),
   };
 }

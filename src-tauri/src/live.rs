@@ -269,6 +269,49 @@ impl Live {
         self.ticks.back().map_or((0, 0), |t| (t.down, t.up))
     }
 
+    /// 60-second graph, merged app/host totals, live rates, and today's totals for the tray flyout.
+    #[must_use]
+    pub(crate) fn tray_window(&self) -> (Graph, Vec<AppRate>, (u64, u64), (u64, u64)) {
+        let Some(last) = self.ticks.back() else {
+            return (Graph::default(), Vec::new(), (0, 0), self.today);
+        };
+        let step = 1000u64;
+        let slots = SPARK;
+        let start = last.at.saturating_sub((slots as u64 - 1) * step);
+        let items: Vec<(usize, &Tick)> = self
+            .ticks
+            .iter()
+            .filter_map(|t| {
+                let i = usize::try_from(t.at.checked_sub(start)? / step).ok()?;
+                (i < slots).then_some((i, t))
+            })
+            .collect();
+        let secs = vec![1u64; slots];
+        let apps = merge_ticks(items.iter().map(|&(_, t)| t));
+        let mut app_rows: Vec<AppRow> = apps
+            .iter()
+            .map(|a| AppRow {
+                path: a.path.clone(),
+                name: a.name.clone(),
+                exe: exe_of(&a.path),
+                color: color_of(&a.path),
+                down: a.down,
+                up: a.up,
+            })
+            .collect();
+        app_rows.sort_by(|a, b| {
+            b.down
+                .cmp(&a.down)
+                .then(b.up.cmp(&a.up))
+                .then(a.name.cmp(&b.name))
+        });
+        let top = banded(&app_rows);
+        spread_colors(&mut app_rows, &top);
+        let g = graph(start, step, &secs, &app_rows, &top, &items);
+        let k = self.kpis(last);
+        (g, apps, (k.down, k.up), (k.today_down, k.today_up))
+    }
+
     /// Merged app/host totals over the newest `seconds` ticks, busiest first.
     #[must_use]
     pub fn recent_usage(&self, seconds: usize) -> Vec<AppRate> {

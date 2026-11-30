@@ -28,6 +28,7 @@ mod live;
 mod map;
 mod settings;
 mod setup;
+mod tray;
 
 /// The settings sheet's choices and where they're saved.
 struct Prefs {
@@ -221,15 +222,19 @@ async fn flow_view(
 }
 
 /// Picks the app whose hosts the Live tab lists; `None` follows the busiest.
-#[tauri::command]
-fn select_app(app: AppHandle, path: Option<String>) {
+pub(crate) fn pick_app(app: &AppHandle, path: Option<String>) {
     app.state::<Link>()
         .live
         .lock()
         .expect("live lock")
         .select(path);
-    emit_live(&app);
-    spawn_refresh_range(app);
+    emit_live(app);
+    spawn_refresh_range(app.clone());
+}
+
+#[tauri::command]
+fn select_app(app: AppHandle, path: Option<String>) {
+    pick_app(&app, path);
 }
 
 /// Switches the Live tab's range and fetches its history.
@@ -405,10 +410,15 @@ fn icon_response(found: Option<Icon>) -> tauri::http::Response<Vec<u8>> {
 }
 
 fn emit_live(app: &AppHandle) {
-    let view = app.state::<Link>().live.lock().expect("live lock").view();
+    let link = app.state::<Link>();
+    let view = link.live.lock().expect("live lock").view();
+    let (down, up) = (view.kpis.down, view.kpis.up);
     if let Err(e) = app.emit("live", view) {
         eprintln!("emit live: {e}");
     }
+    let state = link.state.lock().expect("link lock").clone();
+    tray::update_status(app, &state, down, up);
+    tray::emit_tray(app);
 }
 
 fn set_state(app: &AppHandle, state: ServiceState) {
@@ -419,6 +429,8 @@ fn set_state(app: &AppHandle, state: ServiceState) {
     }
     current.clone_from(&state);
     drop(current);
+    let (down, up) = link.live.lock().expect("live lock").current_rates();
+    tray::update_status(app, &state, down, up);
     if let Err(e) = app.emit("service", state) {
         eprintln!("emit service: {e}");
     }
@@ -569,8 +581,20 @@ pub fn run() {
                 path,
                 current: Mutex::new(settings),
             });
+            tray::setup(app.handle())?;
             tauri::async_runtime::spawn(keep_linked(app.handle().clone()));
             Ok(())
+        })
+        .on_window_event(|window, event| match (window.label(), event) {
+            ("main", tauri::WindowEvent::CloseRequested { api, .. }) => {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+            ("tray", tauri::WindowEvent::Focused(false)) => {
+                tray::record_blur(window.app_handle());
+                let _ = window.hide();
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             service_state,
@@ -581,6 +605,10 @@ pub fn run() {
             map_view,
             flow_view,
             home_presets,
+            tray::tray_view,
+            tray::open_main,
+            tray::resize_tray,
+            tray::hide_tray,
             status,
             update_geo,
             clear_history,

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import {
     onLive,
+    onNavigate,
     onService,
     openDbIp,
     selectApp,
@@ -58,7 +59,21 @@
   }
 
   onMount(() => {
-    const stops = [onService((s) => (service = s)), onLive((v) => (live = v))];
+    const stops = [
+      onService((s) => (service = s)),
+      onLive((v) => (live = v)),
+      onNavigate((nav) => {
+        if (nav.tab && tabs.includes(nav.tab as (typeof tabs)[number])) {
+          tab = nav.tab as (typeof tabs)[number];
+        }
+        if (nav.openSettings) {
+          settingsOpen = true;
+        }
+        if (nav.openNpcap) {
+          wizard = "npcap";
+        }
+      }),
+    ];
     serviceState().then((s) => (service = s));
     const stopSettings = followSettings();
     const stopDeciding = decideFirstRun();

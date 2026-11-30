@@ -333,6 +333,39 @@ export interface FlowHostRow {
   up: number;
 }
 
+export interface TrayView {
+  downRate: number;
+  upRate: number;
+  todayDown: number;
+  todayUp: number;
+  graph: Graph;
+  apps: TrayApp[];
+}
+
+export interface TrayApp {
+  path: string;
+  name: string;
+  color: number | null;
+  down: number;
+  up: number;
+  hosts: TrayHost[];
+}
+
+export interface TrayHost {
+  host: string;
+  service: string | null;
+  color: number | null;
+  country: string | null;
+  down: number;
+  up: number;
+}
+
+export interface Navigate {
+  tab: string | null;
+  openSettings: boolean;
+  openNpcap: boolean;
+}
+
 export interface Settings {
   theme: Theme;
   graph: GraphMode;
@@ -349,6 +382,10 @@ export interface Commands {
   map_view: (args: { range: Range; appFilter: string | null }) => MapView;
   flow_view: (args: { range: Range; group: FlowGroup; dir: FlowDir; pick: FlowPick | null }) => FlowView;
   home_presets: () => HomeLocation[];
+  tray_view: () => TrayView;
+  open_main: (args: { tab: string | null; appPath: string | null; openSettings: boolean; openNpcap: boolean }) => void;
+  resize_tray: (args: { height: number }) => void;
+  hide_tray: () => void;
   status: () => Status;
   update_geo: () => Status;
   clear_history: () => Status;
@@ -394,6 +431,31 @@ export const homePresets = () => invoke<HomeLocation[]>("home_presets");
 /** 2-column Sankey flows and host breakdown for the Flow tab. */
 export const flowView = (range: Range, group: FlowGroup, dir: FlowDir, pick: FlowPick | null) =>
   invoke<FlowView>("flow_view", { range, group, dir, pick });
+
+export const trayView = () => invoke<TrayView>("tray_view");
+
+export const openMain = (opts: {
+  tab?: string | null;
+  appPath?: string | null;
+  openSettings?: boolean;
+  openNpcap?: boolean;
+} = {}) =>
+  invoke<void>("open_main", {
+    tab: opts.tab ?? null,
+    appPath: opts.appPath ?? null,
+    openSettings: opts.openSettings ?? false,
+    openNpcap: opts.openNpcap ?? false,
+  });
+
+export const resizeTray = (height: number) => invoke<void>("resize_tray", { height });
+
+export const hideTray = () => invoke<void>("hide_tray");
+
+export const onTray = (cb: (view: TrayView) => void): Promise<UnlistenFn> =>
+  listen<TrayView>("tray", (e) => cb(e.payload));
+
+export const onNavigate = (cb: (nav: Navigate) => void): Promise<UnlistenFn> =>
+  listen<Navigate>("navigate", (e) => cb(e.payload));
 
 /** DB-IP month and history size. */
 export const status = () => invoke<Status>("status");
