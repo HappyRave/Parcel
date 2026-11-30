@@ -69,32 +69,7 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Rust tests
-        shell: pwsh
-        run: |
-          cargo test --workspace -- --test-threads=1 --nocapture
-          $code = $LASTEXITCODE
-          if ($code -ne 0) {
-            $exe = (cargo test -p parcel-service --no-run --message-format=json |
-              ForEach-Object { try { $_ | ConvertFrom-Json } catch { $null } } |
-              Where-Object { $_ -and $_.reason -eq 'compiler-artifact' -and $_.executable } |
-              Select-Object -Last 1).executable
-            Write-Host "=== Per-test isolation on $exe ==="
-            $tests = (& $exe --list) | Where-Object { $_ -match ': test$' } | ForEach-Object { ($_ -split ': test')[0] }
-            foreach ($t in $tests) {
-              & $exe --exact $t --nocapture *> $null
-              if ($LASTEXITCODE -ne 0) {
-                Write-Host "FAIL: $t (exit 0x$($LASTEXITCODE.ToString('x8')))"
-              }
-            }
-            $cdb = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($cdb) {
-              Write-Host "=== CDB stack trace ==="
-              & $cdb.FullName -g -G -sxd '*' -sxe av -c ".exr -1; r; k 25; q" $exe --test-threads=1 --nocapture
-            } else {
-              Write-Host "cdb.exe not found"
-            }
-            exit $code
-          }
+        run: cargo test --workspace
 
       - name: Frontend typecheck
         run: pnpm check

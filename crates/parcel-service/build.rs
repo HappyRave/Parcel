@@ -27,4 +27,6 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-arg=/DELAYLOAD:wpcap.dll");
     println!("cargo:rustc-link-lib=delayimp");
+    // Resolve std's WaitOnAddress from api-ms-win-core-synch ahead of pcap's windows-sys 0.36 windows.lib (vertdll.dll, rust-lang/rust#165915).
+    println!("cargo:rustc-link-lib=synchronization");
 }
