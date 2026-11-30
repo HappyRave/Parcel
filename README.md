@@ -4,10 +4,11 @@ A lightweight network monitor for Windows. Parcel shows your PC's live traffic a
 which app sent it, which company or service received it, in which country, how many packets and how much data.
 
 > **Status: early, working end to end.** The service captures, attributes traffic to apps, names hosts, locates
-> them and records history; it installs as a Windows service. The app shows it in plain tables for now: the
-> designed screens (graphs, map, flow, tray) aren't built yet, and there's no installer.
+> them and records history. The app has the Live, Map, Flow and History tabs, settings, a first-run wizard and a
+> tray flyout. A per-machine installer that sets up the service ships on
+> [GitHub Releases](https://github.com/HappyRave/Parcel/releases), and the app updates itself from there.
 
-## What it will do
+## What it does
 
 - **Live graph:** download above the line and upload below, both split by app, over 5 minutes to 30 days.
 - **Who's talking:** every app, and every host it talks to, named by service (YouTube, GitHub, …) with the site's
@@ -30,7 +31,7 @@ v1 is a monitor only: no alerts and no blocking.
 - Locations and network owners come from **[DB-IP Lite](https://db-ip.com)**, updated monthly.
 
 Npcap isn't bundled: its license asks users to install it themselves (free on up to 5 machines). Parcel detects it
-on first run and links to npcap.com.
+on first run, downloads the official installer from npcap.com, checks its signature and opens it for you.
 
 ## Stack
 
@@ -87,7 +88,7 @@ lib /MACHINE:X64 /DEF:wpcap.def /OUT:wpcap.lib
 
 ## Credits
 
-Parcel will ship IP geolocation by [DB-IP](https://db-ip.com), licensed under
+Parcel uses IP geolocation by [DB-IP](https://db-ip.com), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## License
