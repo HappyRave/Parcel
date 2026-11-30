@@ -379,5 +379,26 @@ Design rounds live on `design/lab/index.html` (`design-round` skill), never deci
   wizard is "only first launch, and the poarticular step is shown when clicking the banner" (the
   Npcap banner opens the Npcap step, a missing service's banner the service step); the location
   step moves on while the download continues ("yes"); copy left to Claude.
+- **R8 Map, Flow and tray flyout (decided 2026-11-30, supersedes R4's R1/R2 sketch call):**
+  pre-round calls: Map "you" pin is an offline region/timezone default, editable on the map or in
+  Settings (`"Region/timezone default, editable"`); clicking `✕` on the main window hides to tray
+  and `Quit Parcel` lives in the tray menu (`"Hide to tray"`). **Verdict (2026-11-30):**
+  - Map: `"A1 atlas rail, but with the map in dot matrix, like the first mockups"`, framing
+    `"active default"` (with `World` / `Europe` toggles), selected country's arcs in kraft and
+    moving parcels on `5m` only (`"your picks"`). Came along as drawn without separate discussion:
+    `5m / 1h / 24h / 30d` range bar, app filter, pinned `Local network` row, DB-IP-downloading /
+    quiet states. Rejected: `A2` wide lower-split, `A3` choropleth, filled polygon continents.
+  - Flow: `"F1"` (2-column Sankey + permanent 340 px right host inspector), right column defaults
+    to `Services` with toggle to `Networks` / `Countries` (`"your picks"`). Came along as drawn:
+    no top graph, no `proto` column, `↓+↑ | ↓ | ↑` direction toggle, 3 px ribbon floor, rolled-up
+    `other` tail. Rejected: `F2` 3-column, `F3` scrollable rails.
+  - Tray flyout: `"M3b"` (380 px peek-able flyout: 60 s H3 graph, top apps, clicking an app
+    expands its top 3 active hosts inline), right-click menu `Open Parcel` / `Settings` / `Quit
+    Parcel` with `"Capture service keeps recording."` (`"your picks"`). Came along as drawn: tray
+    icon status badges (`capturing` / amber `ETW only` / red `offline`), live `↓/↑` tooltip,
+    2-colour graph mode support. Rejected: `M3a` glance-only, `M3c` 460 px split card.
+  - **Not applied yet:** Map (also needs DB-IP `lat`/`lon` persisted in `geo.rs` + `store.rs`),
+    Flow, and tray flyout are not built yet; the dot-matrix `A1` + `Active` default combo was
+    decided from the R8 verdict without a separate combined mockup.
 - **Parcel's own traffic (decided 2026-11-23):** the owner: "Parcel's own favicon traffic is shown as
   Parcel's traffic". Parcel is listed like any other app.

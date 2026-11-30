@@ -233,6 +233,128 @@ h1 small { color: var(--mute); font-weight: 400; font-size: 14px; }
 .dots i.on { background: var(--kraft); }
 .sumrow { display: grid; grid-template-columns: 1fr auto; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12px; align-items: center; }
 .desk { background: linear-gradient(135deg, #1a2330, #2b2233); border-radius: 8px; padding: 18px 18px 0; display: flex; flex-direction: column; align-items: flex-end; }
+
+/* -- R8: Map, Flow, Tray flyout */
+.r8 { --ocean: #0e1015; --land: #1c2028; --land-stroke: #2c323e; --grid-geo: #171b22; --rowline: #1b1e23; }
+.r8 .light { --ocean: #efeae0; --land: #e2dcd0; --land-stroke: #c7bfb0; --grid-geo: #e6e0d4; --rowline: #ebe6dc; }
+.r8 .states { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.r8 .state { min-width: 0; }
+.r8 .opt { min-width: 0; }
+.r8 .wbtn.gear { color: var(--kraft); font-size: 15px; }
+.r8-foot { text-align: right; padding: 2px 12px 3px; border-top: 1px solid var(--line); font: 10px var(--ui); color: var(--dim); background: var(--win); }
+.r8-subhead { margin: 28px 0 8px; font-size: 14px; font-weight: 600; display: flex; align-items: baseline; gap: 10px; }
+.r8-subhead .code { font: 600 12px var(--mono); color: var(--kraft); }
+.r8-subnote { color: var(--mute); font-size: 12px; margin: 0 0 10px; max-width: 1040px; }
+.r8-subnote b { color: var(--ink); font-weight: 600; }
+
+/* shared R8 control bar */
+.r8-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--win); font-size: 12px; flex-wrap: nowrap; min-width: 0; }
+.r8-bar .stat { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.r8-bar .stat b { font: 600 13px var(--mono); font-variant-numeric: tabular-nums; }
+.r8-bar .meta { font: 11px var(--mono); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.r8-bar .ctrl { display: flex; align-items: center; gap: 6px; flex: none; }
+.r8-pillbtn { font: 11px var(--mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 3px 8px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.r8-seg { display: flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; font: 11px var(--mono); flex: none; }
+.r8-seg span { padding: 3px 7px; color: var(--mute); white-space: nowrap; cursor: default; }
+.r8-seg span.on { background: var(--raise); color: var(--ink); }
+
+/* Map stage & overlays */
+.r8-mapstage { position: relative; background: var(--ocean); overflow: hidden; }
+.r8-mapstage svg { display: block; width: 100%; height: 100%; }
+.r8-maplbl { paint-order: stroke; stroke: var(--ocean); stroke-width: 3px; stroke-linejoin: round; }
+.r8-zoom { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 4px; z-index: 2; }
+.r8-zbtn { font: 11px var(--mono); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); color: var(--ink); border-radius: 5px; padding: 3px 8px; }
+.r8-zbtn.on { background: var(--raise); border-color: var(--kraft); }
+.r8-homechip { position: absolute; right: 12px; bottom: 12px; font: 11px var(--mono); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); color: var(--ink); border-radius: 5px; padding: 4px 9px; display: flex; align-items: center; gap: 6px; z-index: 2; }
+.r8-homechip i { width: 7px; height: 7px; border-radius: 50%; background: var(--kraft); display: inline-block; }
+.r8-popover { position: absolute; right: 12px; bottom: 44px; width: 256px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; box-shadow: 0 12px 32px #0007; z-index: 3; font-size: 12px; }
+.r8-popover .ptitle { font-weight: 600; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+.r8-popover .pinput { width: 100%; background: var(--win); border: 1px solid var(--line); color: var(--ink); border-radius: 4px; padding: 4px 8px; font: 12px var(--ui); margin-bottom: 6px; }
+.r8-popover .popt { display: flex; justify-content: space-between; padding: 4px 6px; border-radius: 4px; font-size: 11px; }
+.r8-popover .popt.on { background: var(--raise); }
+.r8-mapnote { position: absolute; left: 14px; top: 12px; background: color-mix(in srgb, var(--panel) 90%, transparent); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font-size: 11px; color: var(--mute); z-index: 2; }
+.r8-ramp { position: absolute; left: 12px; top: 12px; background: color-mix(in srgb, var(--panel) 90%, transparent); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font: 10px var(--mono); color: var(--mute); z-index: 2; display: flex; align-items: center; gap: 7px; }
+.r8-ramp-bar { width: 84px; height: 7px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--in) 15%, var(--land)), var(--in)); }
+
+/* Map layouts */
+.r8-a1 { display: grid; grid-template-columns: 1fr 320px; height: 540px; }
+.r8-a1 .r8-mapstage { border-right: 1px solid var(--line); height: 540px; }
+.r8-rail { display: flex; flex-direction: column; min-height: 0; background: var(--win); overflow: hidden; }
+.r8-rail .rows { flex: 1; overflow: hidden; }
+.r8-split { display: grid; grid-template-columns: 340px 1fr; height: 270px; border-top: 1px solid var(--line); }
+.r8-split .r8-rail { border-right: 1px solid var(--line); }
+.r8-crow { display: grid; grid-template-columns: 28px 1fr auto; gap: 4px 9px; padding: 7px 14px; border-bottom: 1px solid var(--rowline); align-items: center; }
+.r8-crow.on { background: var(--raise); box-shadow: inset 2px 0 0 var(--kraft); }
+.r8-crow .bar { grid-column: 2 / 4; }
+.r8-localrow { display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 9px; padding: 7px 14px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 50%, var(--win)); align-items: center; font-size: 12px; }
+.r8-localtag { font: 700 9px var(--mono); padding: 1px 4px; border-radius: 3px; border: 1px solid var(--line); color: var(--mute); text-align: center; }
+.r8-mhosts { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.r8-mhrow { display: grid; grid-template-columns: 18px minmax(0, 1.35fr) 106px minmax(0, 0.9fr) minmax(0, 0.85fr) 62px 66px 60px; gap: 8px; align-items: center; padding: 6px 14px; border-bottom: 1px solid var(--rowline); }
+.r8-mhrow.head { font-size: 11px; color: var(--mute); text-transform: lowercase; padding: 7px 14px; }
+.r8-mhrow .svc { display: flex; flex-direction: column; min-width: 0; }
+.r8-mhrow .svc b { font-weight: 600; font-size: 12px; }
+.r8-mhrow .svc span { color: var(--mute); font: 11px var(--mono); }
+.r8-appcell { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; }
+
+/* Flow layouts */
+.r8-fbody { display: grid; grid-template-columns: 1fr 340px; height: 500px; }
+.r8-fstage { position: relative; overflow: hidden; background: var(--win); }
+.r8-fstage svg { display: block; }
+.r8-fcolhead { position: absolute; top: 10px; font: 11px var(--mono); color: var(--mute); text-transform: lowercase; letter-spacing: .3px; }
+.r8-fnode { position: absolute; display: flex; align-items: center; gap: 7px; padding: 0 6px; border-radius: 4px; font-size: 12px; box-sizing: border-box; }
+.r8-fnode.right { justify-content: space-between; }
+.r8-fnode.on { background: color-mix(in srgb, var(--kraft) 14%, transparent); }
+.r8-fnode .meta { font: 11px var(--mono); color: var(--mute); flex: none; }
+.r8-detail { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--win); }
+.r8-dhead { padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
+.r8-dtitle { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; min-width: 0; }
+.r8-dsub { font: 11px var(--mono); color: var(--mute); margin-top: 4px; }
+.r8-drow { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 9px; padding: 7px 14px; border-bottom: 1px solid var(--rowline); align-items: center; }
+.r8-drow .sub { grid-column: 2 / 4; display: flex; justify-content: space-between; gap: 8px; font: 11px var(--mono); color: var(--mute); margin-top: 1px; }
+.r8-fdrawer { border-top: 1px solid var(--line); background: var(--panel); padding: 9px 14px; }
+.r8-fdrawer-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; margin-top: 7px; }
+.r8-fdrawer-card { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 8px; background: var(--win); border: 1px solid var(--line); border-radius: 5px; }
+.r8-frails { display: grid; grid-template-columns: 280px 1fr 318px; height: 490px; }
+.r8-frail-col { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.r8-frail-col.left { border-right: 1px solid var(--line); }
+.r8-frail-col.right { border-left: 1px solid var(--line); }
+.r8-frail-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 3px 9px; align-items: center; padding: 0 12px; border-bottom: 1px solid var(--rowline); }
+.r8-frail-row.on { background: var(--raise); box-shadow: inset 2px 0 0 var(--kraft); }
+.r8-frail-inline { padding: 6px 12px 8px 39px; background: color-mix(in srgb, var(--panel) 70%, var(--win)); border-bottom: 1px solid var(--line); font-size: 11px; }
+.r8-frail-inline > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 0; }
+.r8-frail-inline .num:last-child { white-space: nowrap; flex: none; }
+.r8 .states .wbtn { width: 32px; }
+.r8 .states .r8-a1 { grid-template-columns: minmax(0, 1fr) 232px; }
+.r8 .states .r8-drow .sub span:last-child { white-space: nowrap; flex: none; }
+.r8-drow .sub span:last-child { white-space: nowrap; flex: none; }
+
+/* Tray flyout & desktop */
+.r8-traygrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.r8 .desk { align-items: flex-end; padding: 18px 18px 0; overflow: hidden; }
+.r8 .desk-light { background: linear-gradient(135deg, #dce6f3, #ece2ee); }
+.r8 .desk-light .taskbar { background: #f3f1ece0; border-top-color: #d4cfc4; color: #3a3d45; }
+.r8-fly { width: 360px; max-width: 100%; background: var(--win); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 20px 60px #0008; overflow: hidden; color: var(--ink); }
+.r8-fly.wide { width: 460px; }
+.r8-flyhead { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 6px; border-bottom: 1px solid var(--line); }
+.r8-flyhead .rates { font: 12px var(--mono); font-variant-numeric: tabular-nums; display: flex; gap: 10px; }
+.r8-fly-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--warn) 14%, var(--win)); border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, var(--win)); font-size: 11px; }
+.r8-flyrow { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 3px 9px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--rowline); }
+.r8-flyrow.on { background: var(--raise); box-shadow: inset 2px 0 0 var(--kraft); }
+.r8-flyrow .bar { grid-column: 2 / 4; height: 3px; }
+.r8-peek { background: color-mix(in srgb, var(--panel) 75%, var(--win)); border-bottom: 1px solid var(--line); padding: 6px 12px 7px 43px; }
+.r8-peekrow { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 3px 0; font-size: 11px; }
+.r8-peekfoot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--rowline); font-size: 11px; color: var(--kraft); }
+.r8-flysplit { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+.r8-flysplit > div:first-child { border-right: 1px solid var(--line); }
+.r8-flyfoot { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); font: 11px var(--mono); color: var(--mute); background: var(--panel); }
+.r8-menu { width: 220px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px; box-shadow: 0 14px 36px #0008; font-size: 12px; }
+.r8-mitem { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 5px; }
+.r8-mitem.hi { background: var(--raise); font-weight: 600; }
+.r8-mdiv { height: 1px; background: var(--line); margin: 4px 6px; }
+.r8-mnote { padding: 2px 10px 5px; font-size: 10px; color: var(--mute); }
+.r8-iconbox { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.r8-icard { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.r8-icard .sizes { display: flex; align-items: center; gap: 10px; }
 </style>
 </head>
 <body>
@@ -561,6 +683,113 @@ because Windows doesn't render flag emoji.</p>
       <li>The wizard is first-run only (Claude's pick): a service that goes missing later shows the red service pill and a banner with "Reinstall service". Or should the wizard come back?</li>
       <li>The location download continues in the background, so its step can move on straight away (as drawn). OK?</li>
       <li>The copy on every screen (placeholder wording).</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============================================================ R8 -->
+<section class="round r3 r8" id="R8">
+  <h1>R8 <small>· Map, Flow and the tray flyout</small></h1>
+  <p class="lede">The remaining three surfaces from R1 and R2, updated to everything decided since: <b>P3</b> postal-ink app colours,
+  <b>I3</b> ringed app plates and unringed host plates, <b>P2</b> straight country stamps (with moving parcels on Map only), <b>H3</b>
+  mirrored graphs, <b>L1 Paper</b> light theme, and real captured fields only (no protocol column — Npcap reads packets, DNS and SNI,
+  not application protocols). Home on the map starts from an offline region/timezone default and is editable; closing the window hides to the tray.</p>
+  <div class="labels">
+    <span class="tag decided">decided: P3 inks · I3 plates · P2 straight stamps &amp; map-only parcels · H3 graph · T2 + L1 Paper</span>
+    <span class="tag decided">2026-11-30 calls: Map offline home pin · Window ✕ hides to tray (Quit UI in tray menu)</span>
+    <span class="tag pick">Claude's picks: A2 · F1 · M3b</span>
+    <span class="tag decided">verdict 2026-11-30, owner: Map "A1 atlas rail, but with the map in dot matrix, like the first mockups" · "active default" · Flow "F1" · Tray "M3b" · arcs/parcels, Flow Services-first &amp; tray menu: "your picks"</span>
+    <span class="tag decided">came along as drawn, not answered separately: Map app filter &amp; pinned Local network row · Flow direction toggle, 3 px ribbon floor &amp; other tail · tray icon badges &amp; hover tooltip</span>
+    <span class="tag open">not built yet: Map (incl. DB-IP lat/lon), Flow, tray flyout</span>
+    <span class="tag placeholder">placeholder: mock traffic · DB-IP lat/lon not stored yet</span>
+  </div>
+
+  <!-- 1. MAP TAB -->
+  <div class="qblock" id="r8-map">
+    <h3>Map tab <small class="mute" style="font-weight:400">· A1, A2 and A3</small></h3>
+    <p>Where data travels. Same <b>5m / 1h / 24h / 30d</b> ranges as Live; moving kraft parcels run on live 5 m arcs only. Unlocated LAN traffic sits cleanly in a pinned <b>Local network</b> row instead of vanishing from totals.</p>
+
+    <div id="r8-A1">
+      <div class="r8-subhead"><span class="code">A1</span>Atlas rail</div>
+      <p class="r8-subnote">R1's B Atlas refined without the redundant bottom graph. Maximum vertical room for the map; the right rail swaps between ranked countries and a selected country's cities and hosts.</p>
+      <div class="win" id="R8_A1"></div>
+    </div>
+
+    <div id="r8-A2">
+      <div class="r8-subhead"><span class="code">A2</span>Wide atlas + lower split <span class="pickbadge">CLAUDE'S PICK</span></div>
+      <p class="r8-subnote"><b>Why the pick:</b> matches the Live tab's top-canvas / bottom-split rhythm, fits the world's wide aspect ratio cleanly, defaults to an <b>Active</b> framing (North America + Europe spread apart) with a one-click <b>World</b> toggle, and shows countries beside the selected place's hosts and apps without hiding either.</p>
+      <div class="win" id="R8_A2"></div>
+    </div>
+
+    <div id="r8-A3">
+      <div class="r8-subhead"><span class="code">A3</span>Choropleth + selective arcs</div>
+      <p class="r8-subnote">Countries are shaded by traffic volume so CDN hubs don't turn the Atlantic into spaghetti; arcs and moving parcels appear only for the selected country (here <b>Netherlands</b>).</p>
+      <div class="win" id="R8_A3"></div>
+    </div>
+  </div>
+
+  <div class="qblock" id="r8-map-states">
+    <h3>Map tab · L1 Paper light &amp; states</h3>
+    <p>Light theme check plus Europe zoom with the offline "you" location picker, missing DB-IP / LAN-only fallback, all quiet, and light A1 / A3 previews.</p>
+    <div id="R8_A2_L" class="win light" style="margin-bottom:18px"></div>
+    <div class="states" id="R8_MAP_STATES"></div>
+  </div>
+
+  <!-- 2. FLOW TAB -->
+  <div class="qblock" id="r8-flow">
+    <h3>Flow tab <small class="mute" style="font-weight:400">· F1, F2 and F3</small></h3>
+    <p>Who talks to whom, over <b>5m / 1h / 24h / 30d</b> and <b>↓+↑ / ↓ / ↑</b>. R1's top graph is dropped so ribbons have room; ribbons use each app's P3 ink with a 3 px floor so tiny surprises stay visible.</p>
+
+    <div id="r8-F1">
+      <div class="r8-subhead"><span class="code">F1</span>2-column Sankey + right inspector <span class="pickbadge">CLAUDE'S PICK</span></div>
+      <p class="r8-subnote"><b>Why the pick:</b> answers "which app talks to which service" in one glance, flips the right column between <b>Services · Networks · Countries</b>, folds the tail into an explicit <b>other</b> node, and keeps the host list permanently visible on the right.</p>
+      <div class="win" id="R8_F1"></div>
+    </div>
+
+    <div id="r8-F2">
+      <div class="r8-subhead"><span class="code">F2</span>3-column supply chain</div>
+      <p class="r8-subnote">Full-width <b>App → Service → Network</b> (or Country), exposing the infrastructure behind brands (GitHub on Fastly, Discord on Cloudflare, YouTube on Google LLC). Clicking a ribbon opens a host strip along the bottom.</p>
+      <div class="win" id="R8_F2"></div>
+    </div>
+
+    <div id="r8-F3">
+      <div class="r8-subhead"><span class="code">F3</span>Scrollable rails + focus ribbons</div>
+      <p class="r8-subnote">No "other" bucket: scrollable App and Service rails on both sides, connected by ribbons. Selecting an app or service dims everything else and expands its hosts inline inside the opposite rail.</p>
+      <div class="win" id="R8_F3"></div>
+    </div>
+  </div>
+
+  <div class="qblock" id="r8-flow-states">
+    <h3>Flow tab · L1 Paper light &amp; states</h3>
+    <p>Light theme check, Networks view with a right-column node selected, 1000:1 byte skew with long names + Unknown app + Local network, all quiet, and the 900 px minimum window width.</p>
+    <div id="R8_F1_L" class="win light" style="margin-bottom:18px"></div>
+    <div class="states" id="R8_FLOW_STATES"></div>
+  </div>
+
+  <!-- 3. TRAY FLYOUT -->
+  <div class="qblock" id="r8-tray">
+    <h3>Tray flyout <small class="mute" style="font-weight:400">· refining R2's M3</small></h3>
+    <p>Click-away flyout above the Windows 11 notification area: current speed, 60 s H3 graph, top apps, today's totals, and a jump back to the main window. Closing the main window hides it to the tray; right-click quits the UI while the service keeps recording.</p>
+    <div class="r8-traygrid" id="R8_TRAY_ROW1"></div>
+    <div class="r8-traygrid" id="R8_TRAY_ROW2" style="margin-top:18px"></div>
+  </div>
+
+  <div class="qblock" id="r8-tray-states">
+    <h3>Tray flyout (M3b) · L1 Paper light &amp; states</h3>
+    <p>Light taskbar, all quiet, ETW-only fallback, service offline, stress speeds/names, and the 2-colour graph setting.</p>
+    <div class="r8-traygrid" id="R8_TRAY_STATES"></div>
+  </div>
+
+  <div class="questions">
+    <h2>Open questions</h2>
+    <ol>
+      <li><b>Map layout:</b> A1 (full-height map + side rail), A2 (wide map + lower country/host split, Claude's pick), or A3 (choropleth + selective arcs)?</li>
+      <li><b>Map framing:</b> default to <b>Active</b> (North America + Europe cropped so cities separate) with a <b>World</b> toggle (as in A2), or always show the full world?</li>
+      <li><b>Map arcs &amp; parcels:</b> colour arcs by direction (teal/orange), by app's P3 ink when filtered, or single kraft/teal with moving parcels on 5 m only?</li>
+      <li><b>Flow layout:</b> F1 (2-column Sankey + right inspector, Claude's pick), F2 (3-column App → Service → Network), or F3 (scrollable rails + inline expand)?</li>
+      <li><b>Flow default right column:</b> <b>Services</b> first (YouTube, GitHub, Cloudflare) with a toggle to Networks / Countries (Claude's pick), or Networks first?</li>
+      <li><b>Tray flyout:</b> M3a (quiet glance, click jumps straight to Live), M3b (click an app to peek its top 3 hosts inline, Claude's pick), or M3c (wider 2-column split)?</li>
+      <li><b>Tray right-click menu:</b> <code>Open Parcel</code> / <code>Settings</code> / <code>Quit Parcel</code> (with "Capture service keeps recording" hint) — anything else needed there (e.g. a Pause UI or direct tab shortcuts)?</li>
     </ol>
   </div>
 </section>
@@ -1285,6 +1514,927 @@ const bannerHome = b => titlebar(TABS, pillsFor(true, false)) + b +
   kpis([["download", "4.1", "MB/s", "in"], ["upload", "96", "KB/s", "out"], ["packets / min", "n/a", "", ""]]) + appLegend + byAppGraph(620, 130, r3data, { scale: "own", quiet: true });
 document.getElementById("B1").innerHTML = bannerHome(`<div class="banner">Running on ETW only. Bytes per app work; packet counts and most hostnames need Npcap.<div class="spacer"></div><span class="btn">Install Npcap</span><span class="btn ghost">Why?</span></div>`);
 document.getElementById("B1b").innerHTML = bannerHome(`<div class="banner"><span class="spin"></span>Finish the Npcap installer in its own window. Parcel switches over when it's done.<div class="spacer"></div><span class="btn ghost" style="color:#f3dca0;border-color:#4d4120">Open again</span></div>`);
+
+// -- R8
+(() => {
+  const pal = light => light ? P3L : P3D;
+  const inks = light => light ? INKL : INKD;
+  const r8Icons = {
+    ...ICONS,
+    parcel: svg32(`<rect width="32" height="32" rx="6" fill="#f4f1ea"/><path d="M16 5 26 10v12L16 27 6 22V10z" fill="none" stroke="#a4702f" stroke-width="2.2" stroke-linejoin="round"/><path d="M6 10 16 15l10-5M16 15v12" fill="none" stroke="#a4702f" stroke-width="2.2" stroke-linejoin="round"/>`),
+    onedrive: svg32(`<rect width="32" height="32" rx="6" fill="#eef4fb"/><path d="M9 22h14a4.5 4.5 0 0 0 .8-8.9A6.5 6.5 0 0 0 11.4 11a5 5 0 0 0-2.4 11z" fill="#0078d4"/>`),
+    wikipedia: svg32(`<rect width="32" height="32" rx="6" fill="#fff"/><path d="M5 9h4l3.5 10L16 10l3.5 9L23 9h4l-6 15h-2.4L16 16l-2.6 8H11z" fill="#1d1f23"/>`),
+    anthropic: svg32(`<rect width="32" height="32" rx="6" fill="#f5efe6"/><path d="M18.5 7h3.2L27 25h-3.3l-1.1-4h-5.2l-1.1 4H13zm.1 11h3l-1.5-5.6zM10.5 7h3.1l3.6 11-1.7 5-3.4-10.5L8.7 25H5.4z" fill="#1a1206"/>`),
+    fastly: svg32(`<rect width="32" height="32" rx="6" fill="#ff282d"/><circle cx="16" cy="17" r="7.5" fill="none" stroke="#fff" stroke-width="2.8"/><path d="M16 17l4-4M13 7h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`),
+    cloudflare: svg32(`<rect width="32" height="32" rx="6" fill="#fff"/><path d="M22.5 22H9a4 4 0 0 1-.4-8 6 6 0 0 1 11.4-1.5A4.6 4.6 0 0 1 22.5 22z" fill="#f38020"/>`),
+    datadog: svg32(`<rect width="32" height="32" rx="6" fill="#632ca6"/><circle cx="16" cy="16" r="8" fill="#fff"/><circle cx="13" cy="14.5" r="1.4" fill="#632ca6"/><circle cx="19" cy="14.5" r="1.4" fill="#632ca6"/><path d="M13 19.5q3 2 6 0" stroke="#632ca6" stroke-width="1.8" fill="none" stroke-linecap="round"/>`),
+    akamai: svg32(`<rect width="32" height="32" rx="6" fill="#009bde"/><path d="M8 20c2-6 8-9 15-8-5 1-9 4-11 8zm3 3c2.5-4.5 7-6.5 13-5.5-4.5 1-8 3-10 5.5z" fill="#fff"/>`),
+  };
+
+  function tile(item, light, sm, isApp) {
+    const p = pal(light), inkSet = inks(light);
+    const k = item.c === null ? "#7b808a" : p[item.c];
+    const ink = item.c === null || inkSet[item.c] ? "#fff" : "#1a1206";
+    const label = (item.name || item.service || item.host || "?")[0].toUpperCase();
+    const cls = `ic${sm ? " sm" : ""}`;
+    if (item.icon && r8Icons[item.icon]) {
+      return `<span class="${cls} plate${isApp ? " ring" : ""}" style="--k:${k}">${r8Icons[item.icon]}</span>`;
+    }
+    const ch = item.c === null ? "?" : label;
+    return `<span class="${cls} let" style="background:${k};color:${ink}">${ch}</span>`;
+  }
+
+  function titlebar8(onTab, pills) {
+    const p = (pills || [["", "npcap"], ["", "etw"], ["", "service"]]).map(([k, t]) => `<span class="pill ${k}"><i></i>${t}</span>`).join("");
+    const t = `<div class="tabs">${["Live", "Map", "Flow", "History"].map((x, i) => `<span class="${i === onTab ? "on" : ""}">${x}</span>`).join("")}</div>`;
+    return `<div class="title"><div class="brand">${box()}parcel</div>${t}<div class="status">${p}</div><div class="spacer"></div>
+      <div class="wbtn gear">&#9881;</div><div class="wbtn">&#8211;</div><div class="wbtn">&#9633;</div><div class="wbtn">&#10005;</div></div>`;
+  }
+  const foot8 = () => `<div class="r8-foot">IP Geolocation by DB-IP</div>`;
+
+  // Mock apps aligned with P3 indices (matches K2 spread for top 4)
+  const r8Apps = [
+    { id: "chrome", name: "Google Chrome", exe: "chrome.exe", c: 6, icon: "chrome", down: 18.68 * MB, up: 0.81 * MB },
+    { id: "steam", name: "Steam", exe: "steam.exe", c: 4, icon: "steam", down: 2.02 * MB, up: 0.05 * MB },
+    { id: "claude", name: "Claude", exe: "claude.exe", c: 1, icon: "claude", down: 0.34 * MB, up: 0.12 * MB },
+    { id: "discord", name: "Discord", exe: "discord.exe", c: 7, icon: "discord", down: 0.12 * MB, up: 0.04 * MB },
+    { id: "svchost", name: "Host Process for Windows Services", exe: "svchost.exe", c: 5, icon: "winupdate", down: 0.09 * MB, up: 0.01 * MB },
+    { id: "spotify", name: "Spotify", exe: "spotify.exe", c: 2, icon: "spotify", down: 0.08 * MB, up: 0.01 * MB },
+    { id: "parcel", name: "Parcel", exe: "parcel-service.exe", c: 3, icon: "parcel", down: 0.03 * MB, up: 0.004 * MB },
+    { id: "onedrive", name: "OneDrive", exe: "onedrive.exe", c: 8, icon: "onedrive", down: 0.02 * MB, up: 0.03 * MB },
+    { id: "unknown", name: "Unknown app", exe: "", c: null, icon: null, down: 0.01 * MB, up: 0.002 * MB },
+  ];
+  const appById = Object.fromEntries(r8Apps.map(a => [a.id, a]));
+
+  // Real HostRate fields only (no proto)
+  const r8Hosts = [
+    { app: "chrome", service: "YouTube", icon: "youtube", c: 0, host: "rr2---sn-u125g5-5w.googlevideo.com", cc: "US", city: "Mountain View", lon: -122.08, lat: 37.39, asn: 15169, net: "Google LLC", pk: 4812, down: 6.65 * MB, up: 0.11 * MB },
+    { app: "chrome", service: "GitHub", icon: "github", c: 9, host: "github.githubassets.com", cc: "NL", city: "Amsterdam", lon: 4.90, lat: 52.37, asn: 54113, net: "Fastly, Inc.", pk: 3390, down: 4.51 * MB, up: 0.06 * MB },
+    { app: "chrome", service: "Google", icon: "google", c: 6, host: "www.google.com", cc: "BE", city: "Saint-Ghislain", lon: 3.82, lat: 50.45, asn: 15169, net: "Google LLC", pk: 2710, down: 3.61 * MB, up: 0.20 * MB },
+    { app: "chrome", service: "YouTube", icon: "youtube", c: 0, host: "rr1---sn-2o25g5-55.googlevideo.com", cc: "IE", city: "Dublin", lon: -6.26, lat: 53.35, asn: 15169, net: "Google LLC", pk: 2201, down: 2.95 * MB, up: 0.05 * MB },
+    { app: "chrome", service: "YouTube", icon: "youtube", c: 0, host: "i.ytimg.com", cc: "DE", city: "Frankfurt", lon: 8.68, lat: 50.11, asn: 15169, net: "Google LLC", pk: 1080, down: 1.34 * MB, up: 0.03 * MB },
+    { app: "chrome", service: "Wikipedia", icon: "wikipedia", c: 5, host: "upload.wikimedia.org", cc: "NL", city: "Amsterdam", lon: 4.90, lat: 52.37, asn: 14907, net: "Wikimedia Foundation", pk: 260, down: 0.26 * MB, up: 0.02 * MB },
+    { app: "chrome", service: "Fastly", icon: "fastly", c: 0, host: "151.101.65.140", cc: "US", city: "San Francisco", lon: -122.42, lat: 37.77, asn: 54113, net: "Fastly, Inc.", pk: 190, down: 0.19 * MB, up: 0.01 * MB },
+    { app: "chrome", service: "Datadog", icon: "datadog", c: 8, host: "http-intake.logs.us5.datadoghq.com", cc: "US", city: "Council Bluffs", lon: -95.86, lat: 41.26, asn: 396982, net: "Google Cloud", pk: 44, down: 0.02 * MB, up: 0.09 * MB },
+    { app: "steam", service: "Steam", icon: "steam", c: 4, host: "cache4-ams1.steamcontent.com", cc: "NL", city: "Amsterdam", lon: 4.90, lat: 52.37, asn: 32590, net: "Valve Corporation", pk: 1500, down: 2.02 * MB, up: 0.05 * MB },
+    { app: "claude", service: "Anthropic", icon: "anthropic", c: 1, host: "api.anthropic.com", cc: "US", city: "Ashburn", lon: -77.49, lat: 39.04, asn: 399358, net: "Anthropic, PBC", pk: 512, down: 0.34 * MB, up: 0.12 * MB },
+    { app: "discord", service: "Discord", icon: "discord", c: 7, host: "gateway.discord.gg", cc: "US", city: "San Jose", lon: -121.89, lat: 37.34, asn: 13335, net: "Cloudflare, Inc.", pk: 140, down: 0.12 * MB, up: 0.04 * MB },
+    { app: "svchost", service: "Microsoft", icon: "winupdate", c: 5, host: "tlu.dl.delivery.mp.microsoft.com", cc: "GB", city: "London", lon: -0.13, lat: 51.51, asn: 8075, net: "Microsoft Corporation", pk: 70, down: 0.09 * MB, up: 0.01 * MB },
+    { app: "spotify", service: "Spotify", icon: "spotify", c: 2, host: "audio-ak.spotifycdn.com", cc: "SE", city: "Stockholm", lon: 18.07, lat: 59.33, asn: 16625, net: "Akamai Technologies", pk: 60, down: 0.08 * MB, up: 0.01 * MB },
+    { app: "parcel", service: "Cloudflare", icon: "cloudflare", c: 1, host: "www.cloudflare.com", cc: "FR", city: "Paris", lon: 2.35, lat: 48.86, asn: 13335, net: "Cloudflare, Inc.", pk: 28, down: 0.03 * MB, up: 0.004 * MB },
+    { app: "onedrive", service: "OneDrive", icon: "onedrive", c: 8, host: "1drv.ms", cc: "IE", city: "Dublin", lon: -6.26, lat: 53.35, asn: 8075, net: "Microsoft Corporation", pk: 22, down: 0.02 * MB, up: 0.03 * MB },
+    { app: "unknown", service: "Local network", icon: null, c: null, host: "192.168.1.1", cc: null, city: null, lon: null, lat: null, asn: null, net: null, pk: 18, down: 0.01 * MB, up: 0.002 * MB },
+  ];
+
+  // Simplified continent & major island polygons (lon, lat pairs)
+  const CONTINENTS = [
+    // North & Central America
+    [[-168, 66], [-162, 70], [-140, 70], [-125, 71], [-108, 73], [-92, 73], [-80, 70], [-74, 62], [-64, 60], [-56, 52], [-60, 46], [-70, 42], [-76, 35], [-81, 25], [-83, 29], [-89, 30], [-97, 26], [-96, 19], [-87, 21], [-83, 10], [-78, 8], [-85, 11], [-93, 15], [-105, 20], [-112, 24], [-117, 32], [-124, 40], [-125, 49], [-136, 58], [-152, 60], [-164, 55], [-166, 60]],
+    // Greenland
+    [[-52, 60], [-42, 60], [-32, 68], [-20, 75], [-26, 82], [-48, 82], [-68, 77], [-56, 70]],
+    // South America
+    [[-78, 9], [-72, 12], [-62, 10], [-50, 1], [-35, -6], [-38, -14], [-42, -23], [-52, -33], [-62, -41], [-67, -54], [-74, -52], [-73, -40], [-71, -30], [-70, -18], [-77, -12], [-81, -5], [-79, 2]],
+    // Eurasia (mainland)
+    [[-9, 36], [-9, 43], [-2, 43], [-4, 48], [2, 51], [8, 54], [10, 58], [5, 61], [12, 67], [22, 71], [32, 69], [42, 67], [58, 69], [72, 72], [92, 75], [112, 74], [136, 72], [162, 69], [176, 66], [170, 60], [160, 54], [142, 52], [135, 44], [128, 35], [122, 40], [120, 31], [114, 22], [108, 16], [104, 2], [98, 8], [95, 16], [88, 22], [80, 9], [73, 19], [66, 25], [56, 26], [58, 22], [50, 14], [44, 12], [39, 21], [34, 30], [35, 36], [27, 37], [24, 38], [20, 40], [14, 45], [16, 40], [10, 44], [5, 43], [0, 39], [-5, 36]],
+    // Great Britain & Ireland
+    [[-5.5, 50], [1.5, 51.3], [1.6, 52.8], [-1.5, 55.6], [-2, 57.6], [-5.2, 58.6], [-6, 56], [-4.5, 54.4], [-5, 51.5]],
+    [[-10.2, 51.6], [-8, 51.9], [-6.1, 52.3], [-6, 54.5], [-7.5, 55.3], [-9.8, 54]],
+    // Iceland
+    [[-24, 65.5], [-18, 66.2], [-14, 65], [-16, 63.5], [-22, 64]],
+    // Africa
+    [[-17, 15], [-14, 27], [-6, 35], [10, 37], [15, 32], [25, 31.5], [32.5, 31], [38, 21], [43, 12], [51, 12], [45, 2], [40, -10], [35, -24], [28, -33], [18.4, -34.4], [15, -26], [12, -14], [9, -2], [8, 4], [2, 6], [-8, 4], [-15, 10]],
+    // Madagascar
+    [[44, -25], [47, -25], [50, -15], [49, -12], [44, -17]],
+    // Japan
+    [[130, 31.5], [136, 34], [140.5, 36], [141.5, 41], [145, 44], [141, 45], [139, 40], [135, 36], [130, 33.5]],
+    // Australia + NZ
+    [[114, -22], [122, -17], [131, -12], [136, -12], [142, -11], [149, -20], [153.5, -28], [150, -37], [140, -38], [131, -32], [116, -34], [114, -27]],
+    [[167, -46], [172, -43], [178, -37.5], [174, -35], [173, -41], [166, -45.5]],
+    // Indonesia / Borneo
+    [[96, 5], [105, -2], [106, -6], [102, -4]],
+    [[109, -3], [117, -3], [118, 5], [113, 3]],
+  ];
+
+  // Simplified country polygons for A3 choropleth (aligned with CONTINENTS)
+  const COUNTRY_SHAPES = {
+    US: [[[-125, 49], [-112, 49], [-95, 49], [-83, 46], [-75, 45], [-67, 47], [-70, 42], [-76, 35], [-81, 25], [-83, 29], [-89, 30], [-97, 26], [-104, 30], [-111, 31.3], [-117, 32], [-124, 40]]],
+    GB: [[[-5.5, 50], [1.5, 51.3], [1.6, 52.8], [-1.5, 55.6], [-2, 57.6], [-5.2, 58.6], [-6, 56], [-4.5, 54.4], [-5, 51.5]]],
+    IE: [[[-10.2, 51.6], [-8, 51.9], [-6.1, 52.3], [-6, 54.5], [-7.5, 55.3], [-9.8, 54]]],
+    FR: [[[-4.5, 48.3], [2.2, 51], [8.1, 49], [7.5, 47.5], [6.8, 45], [7.5, 43.8], [3.1, 42.4], [-1.7, 43.4], [-1.5, 46.5]]],
+    BE: [[[2.55, 51.1], [4.9, 51.45], [6.1, 50.8], [5.8, 49.55], [4.2, 49.95], [2.8, 50.7]]],
+    NL: [[[3.4, 51.4], [4.8, 53.1], [7.1, 53.2], [7.0, 52.0], [5.9, 50.8], [4.8, 51.4]]],
+    DE: [[[6.1, 51.8], [8.5, 54.9], [14.1, 53.9], [14.9, 51.1], [13.8, 48.8], [10.3, 47.5], [7.6, 47.6], [6.1, 49.5]]],
+    SE: [[[11.2, 58.9], [14.2, 62.5], [19, 68.5], [24, 65.8], [20.5, 63.5], [18.5, 59.3], [16.5, 56.5], [13, 55.4], [12, 57.7]]],
+  };
+
+  function proj(lon, lat, w, h, mode) {
+    if (mode === "europe") {
+      const lon0 = -12, lon1 = 24, lat0 = 43, lat1 = 62;
+      const x = ((lon - lon0) / (lon1 - lon0)) * w;
+      const y = ((lat1 - lat) / (lat1 - lat0)) * h;
+      return [x, y];
+    }
+    if (mode === "active") {
+      const lon0 = -130, lon1 = 28, lat0 = 20, lat1 = 65;
+      const x = ((lon - lon0) / (lon1 - lon0)) * w;
+      const y = ((lat1 - lat) / (lat1 - lat0)) * h;
+      return [x, y];
+    }
+    // Kavrayskiy VII trimmed to [-56..76]
+    const lam = (lon * Math.PI) / 180;
+    const phi = (lat * Math.PI) / 180;
+    const kx = ((3 * lam) / (2 * Math.PI)) * Math.sqrt(Math.max(0.05, (Math.PI * Math.PI) / 3 - phi * phi));
+    const maxKx = 1.5 * Math.sqrt((Math.PI * Math.PI) / 3);
+    const phiMin = (-56 * Math.PI) / 180, phiMax = (76 * Math.PI) / 180;
+    const padX = 16, padY = 12;
+    const x = padX + ((kx + maxKx) / (2 * maxKx)) * (w - padX * 2);
+    const y = padY + ((phiMax - phi) / (phiMax - phiMin)) * (h - padY * 2);
+    return [x, y];
+  }
+
+  function polyPath(rings, w, h, mode) {
+    return rings.map(ring => ring.map(([lon, lat], i) => {
+      const [x, y] = proj(lon, lat, w, h, mode);
+      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(" ") + " Z").join(" ");
+  }
+
+  const COUNTRY_NAMES = {
+    US: "United States", NL: "Netherlands", BE: "Belgium", IE: "Ireland",
+    DE: "Germany", GB: "United Kingdom", SE: "Sweden", FR: "France",
+  };
+  function aggCountries(hostList) {
+    const map = {};
+    hostList.forEach(h => {
+      if (!h.cc) return;
+      const g = (map[h.cc] ||= { cc: h.cc, name: COUNTRY_NAMES[h.cc] || h.cc, down: 0, up: 0, pk: 0, brands: new Set(), hosts: [] });
+      g.down += h.down; g.up += h.up; g.pk += h.pk;
+      g.brands.add(h.service); g.hosts.push(h);
+    });
+    return Object.values(map).sort((a, b) => (b.down + b.up) - (a.down + a.up));
+  }
+
+  function mapSvg(w, h, id, opts = {}) {
+    const mode = opts.mode || "active";
+    const hostList = opts.hosts || r8Hosts;
+    const home = { lon: 4.35, lat: 50.85 };
+    const [hx, hy] = proj(home.lon, home.lat, w, h, mode);
+
+    // Graticule
+    let grid = "";
+    const lons = mode === "world" ? [-120, -60, 0, 60, 120] : mode === "active" ? [-100, -50, 0] : [0, 10, 20];
+    const lats = mode === "world" ? [-30, 0, 30, 60] : mode === "active" ? [30, 45, 60] : [45, 50, 55, 60];
+    lats.forEach(la => {
+      const pts = [];
+      const a = mode === "world" ? -180 : mode === "active" ? -130 : -12;
+      const b = mode === "world" ? 180 : mode === "active" ? 28 : 24;
+      for (let lo = a; lo <= b; lo += 6) {
+        const [x, y] = proj(lo, la, w, h, mode);
+        pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+      }
+      grid += `<polyline points="${pts.join(" ")}" fill="none" stroke="var(--grid-geo)" stroke-width="1"/>`;
+    });
+    lons.forEach(lo => {
+      const pts = [];
+      const a = mode === "world" ? -56 : mode === "active" ? 20 : 43;
+      const b = mode === "world" ? 76 : mode === "active" ? 65 : 62;
+      for (let la = a; la <= b; la += 4) {
+        const [x, y] = proj(lo, la, w, h, mode);
+        pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+      }
+      grid += `<polyline points="${pts.join(" ")}" fill="none" stroke="var(--grid-geo)" stroke-width="1"/>`;
+    });
+
+    // Continents
+    const land = polyPath(CONTINENTS, w, h, mode);
+    const baseLand = `<path d="${land}" fill="var(--land)" stroke="var(--land-stroke)" stroke-width="1" opacity="${opts.muted ? 0.55 : 1}"/>`;
+
+    // Choropleth overlays (A3)
+    let choro = "";
+    if (opts.choropleth) {
+      const ctry = aggCountries(hostList);
+      const maxC = Math.max(1, ...ctry.map(c => c.down + c.up));
+      ctry.forEach(c => {
+        const shapes = COUNTRY_SHAPES[c.cc];
+        if (!shapes) return;
+        const t = Math.pow((c.down + c.up) / maxC, 0.45);
+        const pct = Math.round(16 + t * 38);
+        const sel = opts.selCc === c.cc;
+        choro += `<path d="${polyPath(shapes, w, h, mode)}" fill="color-mix(in srgb, var(--in) ${pct}%, var(--land))" stroke="${sel ? "var(--kraft)" : "var(--in)"}" stroke-width="${sel ? 1.8 : 0.8}" stroke-opacity="${sel ? 1 : 0.5}"/>`;
+      });
+    }
+
+    // Group remote hosts by city
+    const groups = {};
+    if (!opts.quiet && !opts.noGeo) {
+      hostList.forEach(hst => {
+        if (hst.lon == null || hst.lat == null) return;
+        const key = hst.city;
+        const g = (groups[key] ||= { city: hst.city, cc: hst.cc, lon: hst.lon, lat: hst.lat, down: 0, up: 0, hosts: [] });
+        g.down += hst.down; g.up += hst.up; g.hosts.push(hst);
+      });
+    }
+    const cityList = Object.values(groups).sort((a, b) => (b.down + b.up) - (a.down + a.up));
+    const maxCity = Math.max(1, ...cityList.map(g => g.down + g.up));
+
+    let arcs = "", parcels = "", ends = "", labels = "";
+    const placed = [{ x1: hx - 22, y1: hy - 12, x2: hx + 28, y2: hy + 22 }];
+
+    cityList.forEach((g, i) => {
+      const [x, y] = proj(g.lon, g.lat, w, h, mode);
+      const dist = Math.hypot(x - hx, y - hy);
+      const isSel = opts.selCc ? g.cc === opts.selCc : true;
+      const showArc = !opts.choropleth || isSel;
+      const sw = 1 + Math.sqrt((g.down + g.up) / maxCity) * 3.4;
+
+      if (showArc) {
+        if (dist < 10) {
+          arcs += `<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="10" fill="none" stroke="var(--in)" stroke-opacity=".55" stroke-width="1.4"/>`;
+        } else {
+          const cx = (x + hx) / 2, cy = Math.min(y, hy) - Math.min(90, dist * 0.28);
+          const d = `M${x.toFixed(1)},${y.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${hx.toFixed(1)},${hy.toFixed(1)}`;
+          const aid = `r8arc_${id}_${i}`;
+          arcs += `<path id="${aid}" d="${d}" fill="none" stroke="${isSel && opts.selCc ? "var(--kraft)" : "var(--in)"}" stroke-opacity="${isSel ? 0.62 : 0.25}" stroke-width="${sw.toFixed(1)}"/>`;
+          if (opts.parcels !== false) {
+            const count = g.down > 3 * MB ? 3 : g.down > 0.5 * MB ? 2 : 1;
+            for (let k = 0; k < count; k++) {
+              parcels += `<rect width="5" height="4" rx="1" fill="var(--kraft)"><animateMotion dur="${(2.0 + (i % 4) * 0.45).toFixed(2)}s" begin="${(k * 0.75).toFixed(2)}s" repeatCount="indefinite" rotate="auto"><mpath href="#${aid}"/></animateMotion></rect>`;
+            }
+          }
+        }
+      }
+
+      const r = 2.6 + Math.sqrt((g.down + g.up) / maxCity) * 3.8;
+      ends += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${isSel && opts.selCc ? "var(--kraft)" : "var(--in)"}" stroke="var(--win)" stroke-width="1.2"/>`;
+
+      // Try candidate label offsets to avoid overlaps and viewport clipping
+      const lw = g.city.length * 6.2 + 8;
+      const cands = g.city === "San Francisco"
+        ? [[-lw - 5, -5], [7, -9], [7, 14]]
+        : [[7, 4], [7, -7], [-lw - 4, 4], [-lw - 4, -7], [7, 14]];
+      for (const [ox, oy] of cands) {
+        const bx1 = x + ox, by1 = y + oy - 10, bx2 = bx1 + lw, by2 = by1 + 13;
+        if (bx1 < 6 || bx2 > w - 6 || by1 < 10 || by2 > h - 24) continue;
+        if (placed.some(b => !(bx2 < b.x1 || bx1 > b.x2 || by2 < b.y1 || by1 > b.y2))) continue;
+        placed.push({ x1: bx1, y1: by1, x2: bx2, y2: by2 });
+        labels += `<text class="r8-maplbl" x="${(x + ox).toFixed(1)}" y="${(y + oy).toFixed(1)}" fill="${isSel ? "var(--ink)" : "var(--mute)"}" font-size="10.5" font-family="Segoe UI,system-ui">${g.city}</text>`;
+        break;
+      }
+    });
+
+    const homePin = `<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="7.5" fill="var(--kraft)" fill-opacity=".22"/>
+      <circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="4.2" fill="var(--kraft)" stroke="var(--win)" stroke-width="1.4"/>
+      <text class="r8-maplbl" x="${(hx - 9).toFixed(1)}" y="${(hy + 17).toFixed(1)}" fill="var(--ink)" font-size="10.5" font-weight="600" font-family="Segoe UI,system-ui">you</text>`;
+
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${grid}${baseLand}${choro}${arcs}${parcels}${ends}${labels}${homePin}</svg>`;
+  }
+
+  function mapBar(opts = {}) {
+    const appFilt = opts.compact ? "" : `<span class="r8-pillbtn">App: <b>${opts.appFilter || "All apps"}</b> ▾</span>`;
+    const rangeSeg = `<div class="r8-seg">${["5m", "1h", "24h", "30d"].map(r => `<span class="${(opts.range || "5m") === r ? "on" : ""}">${r}</span>`).join("")}</div>`;
+    const rates = opts.quiet ? `<div class="stat"><b class="in">0 B/s</b> <span class="mute">↓</span></div><div class="stat"><b class="out">0.2 KB/s</b> <span class="mute">↑</span></div><span class="meta">0 remote hosts</span>`
+      : opts.noGeo ? `<div class="stat"><b class="in">4.1 MB/s</b> <span class="mute">↓</span></div><div class="stat"><b class="out">96 KB/s</b> <span class="mute">↑</span></div><span class="meta">loading locations · LAN active</span>`
+      : `<div class="stat"><b class="in">4.1 MB/s</b> <span class="mute">↓</span></div><div class="stat"><b class="out">96 KB/s</b> <span class="mute">↑</span></div><span class="meta">${opts.compact ? "8 countries · 15 hosts" : "8 countries · 15 remote hosts · max 7,150 km"}</span>`;
+    return `<div class="r8-bar">${rates}<div class="spacer"></div><div class="ctrl">${appFilt}${rangeSeg}</div></div>`;
+  }
+
+  function countryRows(hostList, selCc, includeLocal = true) {
+    const ctry = aggCountries(hostList);
+    const max = Math.max(1, ...ctry.map(c => c.down + c.up));
+    const lan = hostList.filter(h => !h.cc);
+    const lanDown = lan.reduce((s, h) => s + h.down, 0);
+    const rows = ctry.map(c => `<div class="r8-crow${c.cc === selCc ? " on" : ""}">
+      <span class="stamp">${c.cc}</span>
+      <span class="ell"><b style="font-weight:600">${c.name}</b> <span class="mute" style="font-size:11px">· ${[...c.brands].slice(0, 3).join(", ")}</span></span>
+      <span class="num in" style="font-size:12px">${fmtB(c.down)}</span>
+      <div class="bar"><b style="width:${(c.down / max) * 100}%;background:var(--in)"></b><b style="width:${(c.up / max) * 100}%;background:var(--out)"></b></div>
+    </div>`).join("");
+    const localRow = includeLocal && lan.length ? `<div class="r8-localrow">
+      <span class="r8-localtag">LAN</span>
+      <span class="ell mute">Local network <span style="font-size:11px">· ${lan.length} host · not plotted</span></span>
+      <span class="num mute" style="font-size:12px">${fmtB(lanDown)}</span>
+    </div>` : "";
+    return rows + localRow;
+  }
+
+  function mapHostsTable(hostList, cc, light, packets = true) {
+    const rows = cc ? hostList.filter(h => h.cc === cc) : hostList;
+    const title = cc ? `${COUNTRY_NAMES[cc] || cc} · ${rows.length} hosts` : "All remote hosts";
+    return `<div class="r8-mhosts">
+      <div class="listhead"><span>${title}</span><span class="spacer"></span><span>sorted by ↓</span></div>
+      <div class="r8-mhrow head"><span></span><span>service · host</span><span>city</span><span>app</span><span>network</span><span class="r">packets</span><span class="r">↓</span><span class="r">↑</span></div>
+      <div style="overflow:hidden">${rows.map(h => {
+        const a = appById[h.app];
+        return `<div class="r8-mhrow">
+          ${tile(h, light, true, false)}
+          <div class="svc ell"><b class="ell">${h.service}</b><span class="ell">${h.host}</span></div>
+          <div class="loc">${h.cc ? `<span class="stamp">${h.cc}</span>` : ""}<span class="ell">${h.city || "—"}</span></div>
+          <div class="r8-appcell">${tile(a, light, true, true)}<span class="ell">${a.name}</span></div>
+          <div class="ell mute">${h.asn ? `AS${h.asn} ${h.net}` : "Local"}</div>
+          <div class="num r">${packets ? fmtN(h.pk) : "n/a"}</div>
+          <div class="num r in">${fmtB(h.down)}</div>
+          <div class="num r out">${fmtB(h.up)}</div>
+        </div>`;
+      }).join("") || `<div class="mute" style="padding:18px 14px">No remote hosts in this range.</div>`}</div>
+    </div>`;
+  }
+
+  function zoomControls(mode) {
+    return `<div class="r8-zoom"><span class="r8-zbtn">+</span><span class="r8-zbtn">−</span><span class="r8-zbtn${mode === "active" ? " on" : ""}">Active</span><span class="r8-zbtn${mode === "world" ? " on" : ""}">World</span><span class="r8-zbtn${mode === "europe" ? " on" : ""}">Europe</span></div>
+      <div class="r8-homechip"><i></i>Home: Belgium ✎</div>`;
+  }
+
+  function renderA1(id, light) {
+    document.getElementById(id).innerHTML = titlebar8(1) + mapBar({ range: "5m" }) +
+      `<div class="r8-a1">
+        <div class="r8-mapstage">${mapSvg(938, 540, id, { mode: "world", selCc: null })}${zoomControls("world")}</div>
+        <div class="r8-rail">
+          <div class="listhead"><span>countries</span><span class="spacer"></span><span>last 5 min</span></div>
+          <div class="rows">${countryRows(r8Hosts, "US")}</div>
+        </div>
+      </div>` + foot8();
+  }
+
+  function renderA2(id, light) {
+    document.getElementById(id).innerHTML = titlebar8(1) + mapBar({ framing: "active", range: "5m" }) +
+      `<div class="r8-mapstage" style="height:370px">${mapSvg(1258, 370, id, { mode: "active", selCc: "US" })}${zoomControls("active")}</div>
+      <div class="r8-split">
+        <div class="r8-rail"><div class="listhead"><span>countries</span><span class="spacer"></span><span>last 5 min</span></div><div class="rows">${countryRows(r8Hosts, "US")}</div></div>
+        ${mapHostsTable(r8Hosts, "US", light)}
+      </div>` + foot8();
+  }
+
+  function renderA3(id, light) {
+    document.getElementById(id).innerHTML = titlebar8(1) + mapBar({ framing: "active", range: "5m" }) +
+      `<div class="r8-a1">
+        <div class="r8-mapstage">
+          <div class="r8-ramp"><span>low</span><span class="r8-ramp-bar"></span><span>high ↓+↑</span></div>
+          ${mapSvg(938, 540, id, { mode: "active", choropleth: true, selCc: "NL" })}${zoomControls("active")}
+        </div>
+        <div class="r8-rail">
+          <div class="listhead"><span>Netherlands · 3 hosts</span><span class="spacer"></span><span style="color:var(--kraft)">← all countries</span></div>
+          <div class="rows">${r8Hosts.filter(h => h.cc === "NL").map(h => {
+            const a = appById[h.app];
+            return `<div class="r8-drow">
+              ${tile(h, light, true, false)}
+              <div class="ell"><b style="font-weight:600">${h.service}</b> <span class="mute num" style="font-size:11px">${h.city}</span></div>
+              <span class="num in" style="font-size:12px">${fmtB(h.down)}</span>
+              <div class="sub"><span class="ell">${a.name} · ${h.host}</span><span>${fmtN(h.pk)} pk</span></div>
+            </div>`;
+          }).join("")}</div>
+          <div class="r8-localrow"><span class="r8-localtag">LAN</span><span class="ell mute">Local network</span><span class="num mute">10 KB</span></div>
+        </div>
+      </div>` + foot8();
+  }
+
+  renderA1("R8_A1", false);
+  renderA2("R8_A2", false);
+  renderA3("R8_A3", false);
+  renderA2("R8_A2_L", true);
+
+  // Map states (2x2 grid of 620 px windows)
+  const euPopover = `<div class="r8-popover">
+    <div class="ptitle"><span>Your location (offline)</span><span class="mute">✕</span></div>
+    <input class="pinput" value="Brussels" readonly>
+    <div class="popt on"><span><b>Brussels</b>, Belgium</span><span class="mute num">50.8°N 4.3°E</span></div>
+    <div class="popt"><span><b>Antwerp</b>, Belgium</span><span class="mute num">51.2°N 4.4°E</span></div>
+    <div class="mute" style="font-size:10.5px;margin-top:6px">Guessed from Windows region (BE). Never sent anywhere.</div>
+  </div>`;
+  const mapStates = [
+    ["1 · Europe zoom + offline \"you\" editor", "",
+      titlebar8(1, [["", "capturing"]]) + mapBar({ range: "5m", compact: true }) +
+      `<div class="r8-mapstage" style="height:268px">${mapSvg(618, 268, "ms1", { mode: "europe", selCc: "NL" })}${zoomControls("europe")}${euPopover}</div>` +
+      `<div class="r8-rail"><div class="listhead"><span>European hubs</span><span class="spacer"></span><span>last 5 min</span></div>${countryRows(r8Hosts.filter(h => h.cc && h.cc !== "US"), "NL", false)}</div>` + foot8()],
+    ["2 · Location data downloading / LAN-only", "",
+      titlebar8(1, [["", "capturing"]]) + `<div class="banner">Downloading DB-IP Lite (52 of 130 MB). Local network works; cities fill in when done.<div class="spacer"></div></div>` +
+      mapBar({ noGeo: true, range: "5m", compact: true }) +
+      `<div class="r8-mapstage" style="height:210px">${mapSvg(618, 210, "ms2", { mode: "active", noGeo: true, muted: true, parcels: false })}<div class="r8-mapnote">Remote IPs shown as ASNs until DB-IP finishes</div></div>` +
+      `<div class="r8-localrow"><span class="r8-localtag">LAN</span><span class="ell"><b>Local network</b> <span class="mute">· 192.168.1.1 · Unknown app</span></span><span class="num in">10 KB</span></div>` +
+      `<div class="r8-localrow" style="border-top:0"><span class="r8-localtag">--</span><span class="ell mute">Unlocated remote · 151.101.65.140</span><span class="num in">194 KB</span></div>` + foot8()],
+    ["3 · All quiet", "",
+      titlebar8(1, [["", "capturing"]]) + mapBar({ quiet: true, range: "5m", compact: true }) +
+      `<div class="r8-mapstage" style="height:240px">${mapSvg(618, 240, "ms3", { mode: "active", quiet: true, parcels: false })}
+        <div class="r8-mapnote">All quiet in the last 5 minutes — switch to <b>1h / 24h / 30d</b> for past routes.</div>${zoomControls("active")}</div>` +
+      `<div style="padding:18px 14px;text-align:center" class="mute">No active routes in this window.</div>` + foot8()],
+    ["4 · A3 Choropleth in L1 Paper light", "light",
+      titlebar8(1, [["", "capturing"]]) + mapBar({ range: "5m", compact: true }) +
+      `<div class="r8-a1" style="height:312px">
+        <div class="r8-mapstage" style="height:312px"><div class="r8-ramp"><span>low</span><span class="r8-ramp-bar"></span><span>high</span></div>${mapSvg(386, 312, "ms4", { mode: "active", choropleth: true, selCc: "NL" })}${zoomControls("active")}</div>
+        <div class="r8-rail"><div class="listhead"><span>countries</span><span class="spacer"></span><span>5m</span></div><div class="rows">${countryRows(r8Hosts, "NL")}</div></div>
+      </div>` + foot8()],
+  ];
+  document.getElementById("R8_MAP_STATES").innerHTML = mapStates.map(([t, cls, html]) =>
+    `<div class="state"><h4>${t}</h4><div class="win ${cls}">${html}</div></div>`).join("");
+
+  // ---- 2. FLOW TAB
+  function flowBar(opts = {}) {
+    const colMode = opts.colMode || "Services";
+    const dir = opts.dir || "↓+↑";
+    const range = opts.range || "1h";
+    const dirSeg = opts.compact ? "" : `<div class="r8-seg">${["↓+↑", "↓", "↑"].map(d => `<span class="${dir === d ? "on" : ""}">${d}</span>`).join("")}</div>`;
+    return `<div class="r8-bar">
+      <div class="stat"><b class="in">21.4 MB</b> <span class="mute">↓</span></div>
+      <div class="stat"><b class="out">1.08 MB</b> <span class="mute">↑</span></div>
+      <span class="meta">${opts.compact ? "9 apps" : "9 apps → 11 services"}</span>
+      <div class="spacer"></div>
+      <div class="ctrl">
+        <div class="r8-seg">${["Services", "Networks", "Countries"].map(m => `<span class="${colMode === m ? "on" : ""}">${m}</span>`).join("")}</div>
+        ${dirSeg}
+        <div class="r8-seg">${["5m", "1h", "24h", "30d"].map(r => `<span class="${range === r ? "on" : ""}">${r}</span>`).join("")}</div>
+      </div>
+    </div>`;
+  }
+
+  function layoutColumn(items, h, padTop, padBot, minH, gap) {
+    const avail = h - padTop - padBot - gap * Math.max(0, items.length - 1);
+    const total = Math.max(1, items.reduce((s, it) => s + it.val, 0));
+    const fixed = items.length * minH;
+    const extra = Math.max(0, avail - fixed);
+    let y = padTop;
+    return items.map(it => {
+      const nh = minH + (it.val / total) * extra;
+      const out = { ...it, y, h: nh, off: 0 };
+      y += nh + gap;
+      return out;
+    });
+  }
+
+  function sankey2Col(w, h, light, opts = {}) {
+    const p = pal(light);
+    const mode = opts.colMode || "Services";
+    const list = opts.hosts || r8Hosts;
+    // Build app -> target edges
+    const appMap = {}, tgtMap = {}, edgeMap = {};
+    list.forEach(hst => {
+      const a = appById[hst.app];
+      const tgtKey = mode === "Countries" ? (hst.cc ? COUNTRY_NAMES[hst.cc] : "Local network") : mode === "Networks" ? (hst.net || "Local network") : hst.service;
+      const val = hst.down + hst.up;
+      (appMap[a.id] ||= { id: a.id, name: a.name, c: a.c, icon: a.icon, val: 0 }).val += val;
+      (tgtMap[tgtKey] ||= { id: tgtKey, name: tgtKey, c: hst.c, icon: mode === "Services" ? hst.icon : null, cc: hst.cc, val: 0 }).val += val;
+      const ek = `${a.id}→${tgtKey}`;
+      (edgeMap[ek] ||= { from: a.id, to: tgtKey, val: 0, c: a.c }).val += val;
+    });
+
+    const maxLeft = opts.maxLeft || 6, maxRight = opts.maxRight || 7;
+    const sortedL = Object.values(appMap).sort((a, b) => b.val - a.val);
+    const leftTop = sortedL.slice(0, maxLeft);
+    if (sortedL.length > maxLeft) {
+      const rest = sortedL.slice(maxLeft);
+      leftTop.push({ id: "__other_l", name: `other (${rest.length})`, c: null, icon: null, val: rest.reduce((s, x) => s + x.val, 0) });
+    }
+    const sortedR = Object.values(tgtMap).sort((a, b) => b.val - a.val);
+    const rightTop = sortedR.slice(0, maxRight);
+    if (sortedR.length > maxRight) {
+      const rest = sortedR.slice(maxRight);
+      rightTop.push({ id: "__other_r", name: `other (${rest.length})`, c: null, icon: null, val: rest.reduce((s, x) => s + x.val, 0) });
+    }
+
+    const leftIds = new Set(leftTop.map(x => x.id));
+    const rightIds = new Set(rightTop.map(x => x.id));
+    const collapsed = {};
+    Object.values(edgeMap).forEach(e => {
+      const f = leftIds.has(e.from) ? e.from : "__other_l";
+      const t = rightIds.has(e.to) ? e.to : "__other_r";
+      const k = `${f}→${t}`;
+      (collapsed[k] ||= { from: f, to: t, val: 0, c: f === "__other_l" ? null : e.c }).val += e.val;
+    });
+    const edges = Object.values(collapsed).sort((a, b) => b.val - a.val);
+
+    const padTop = 34, padBot = 14, gap = opts.compact ? 6 : 8, minH = opts.compact ? 22 : 26;
+    const L = layoutColumn(leftTop, h, padTop, padBot, minH, gap);
+    const R = layoutColumn(rightTop, h, padTop, padBot, minH, gap);
+    const lMap = Object.fromEntries(L.map(n => [n.id, n]));
+    const rMap = Object.fromEntries(R.map(n => [n.id, n]));
+
+    const labelW = opts.compact ? 176 : 210;
+    const x0 = labelW + 10, x1 = w - labelW - 10;
+    const m = (x0 + x1) / 2;
+
+    let ribbons = "";
+    edges.forEach(e => {
+      const a = lMap[e.from], b = rMap[e.to];
+      const ha = Math.max(3, a.h * (e.val / a.val));
+      const hb = Math.max(3, b.h * (e.val / b.val));
+      const ya = Math.min(a.y + a.off, a.y + a.h - ha);
+      const yb = Math.min(b.y + b.off, b.y + b.h - hb);
+      a.off += (a.h * (e.val / a.val));
+      b.off += (b.h * (e.val / b.val));
+      const sel = opts.selEdge ? (e.from === opts.selEdge[0] && e.to === opts.selEdge[1])
+        : opts.selRight ? e.to === opts.selRight : false;
+      const dimmed = (opts.selEdge || opts.selRight) && !sel;
+      const fill = e.c === null ? "#7b808a" : p[e.c];
+      const op = sel ? 0.72 : dimmed ? 0.14 : 0.38;
+      ribbons += `<path d="M${x0},${ya.toFixed(1)} C${m},${ya.toFixed(1)} ${m},${yb.toFixed(1)} ${x1},${yb.toFixed(1)} L${x1},${(yb + hb).toFixed(1)} C${m},${(yb + hb).toFixed(1)} ${m},${(ya + ha).toFixed(1)} ${x0},${(ya + ha).toFixed(1)} Z"
+        fill="${fill}" fill-opacity="${op}" ${sel ? 'stroke="var(--kraft)" stroke-width="1.3"' : ""}/>`;
+    });
+
+    const barsL = L.map(n => `<rect x="${x0 - 6}" y="${n.y.toFixed(1)}" width="6" height="${n.h.toFixed(1)}" rx="1.5" fill="${n.c === null ? "#7b808a" : p[n.c]}"/>`).join("");
+    const barsR = R.map(n => `<rect x="${x1}" y="${n.y.toFixed(1)}" width="6" height="${n.h.toFixed(1)}" rx="1.5" fill="${n.id === opts.selRight ? "var(--kraft)" : "var(--dim)"}"/>`).join("");
+
+    const nodesLHtml = L.map(n => {
+      const sel = opts.selEdge && opts.selEdge[0] === n.id;
+      return `<div class="r8-fnode${sel ? " on" : ""}" style="left:8px;top:${n.y.toFixed(1)}px;width:${labelW - 4}px;height:${n.h.toFixed(1)}px">
+        ${tile(n, light, true, n.id !== "__other_l")}
+        <span class="ell" style="flex:1;font-weight:${sel ? 600 : 500}">${n.name}</span>
+        <span class="meta">${fmtB(n.val)}</span>
+      </div>`;
+    }).join("");
+
+    const nodesRHtml = R.map(n => {
+      const sel = (opts.selEdge && opts.selEdge[1] === n.id) || opts.selRight === n.id;
+      const badge = mode === "Countries" && n.cc ? `<span class="stamp">${n.cc}</span>` : tile(n, light, true, false);
+      return `<div class="r8-fnode right${sel ? " on" : ""}" style="left:${x1 + 10}px;top:${n.y.toFixed(1)}px;width:${labelW - 4}px;height:${n.h.toFixed(1)}px">
+        <span style="display:flex;align-items:center;gap:7px;min-width:0">${badge}<span class="ell" style="font-weight:${sel ? 600 : 500}">${n.name}</span></span>
+        <span class="meta">${fmtB(n.val)}</span>
+      </div>`;
+    }).join("");
+
+    return `<div class="r8-fstage" style="height:${h}px">
+      <div class="r8-fcolhead" style="left:14px">apps</div>
+      <div class="r8-fcolhead" style="left:${x1 + 10}px">${mode.toLowerCase()}</div>
+      <svg width="${w}" height="${h}">${ribbons}${barsL}${barsR}</svg>
+      ${nodesLHtml}${nodesRHtml}
+    </div>`;
+  }
+
+  function flowInspector(titleLeft, titleRight, list, light, subtitle) {
+    const down = list.reduce((s, h) => s + h.down, 0), up = list.reduce((s, h) => s + h.up, 0);
+    const pk = list.reduce((s, h) => s + h.pk, 0);
+    return `<div class="r8-detail">
+      <div class="r8-dhead">
+        <div class="r8-dtitle">${titleLeft}<span class="mute">→</span>${titleRight}</div>
+        <div class="r8-dsub"><span class="in">↓ ${fmtB(down)}</span> · <span class="out">↑ ${fmtB(up)}</span> · ${fmtN(pk)} pk · ${subtitle}</div>
+      </div>
+      <div style="overflow:hidden;flex:1">${list.map(h => `<div class="r8-drow">
+        ${tile(h, light, true, false)}
+        <div class="ell" style="font-weight:600;font-size:12px">${h.host}</div>
+        <span class="num in" style="font-size:12px">${fmtB(h.down)}</span>
+        <div class="sub"><span>${h.cc ? `<span class="stamp">${h.cc}</span> ${h.city}` : "Local"} · ${h.net || "LAN"}</span><span>${fmtN(h.pk)} pk</span></div>
+      </div>`).join("")}</div>
+    </div>`;
+  }
+
+  function renderF1(id, light, opts = {}) {
+    const selHosts = r8Hosts.filter(h => h.app === "chrome" && h.service === "YouTube");
+    const c = appById.chrome, yt = selHosts[0];
+    const insp = flowInspector(
+      `${tile(c, light, true, true)}<span class="ell">Google Chrome</span>`,
+      `${tile(yt, light, true, false)}<span>YouTube</span>`,
+      selHosts, light, "last hour"
+    );
+    document.getElementById(id).innerHTML = titlebar8(2) + flowBar({ colMode: "Services", range: "1h" }) +
+      `<div class="r8-fbody">${sankey2Col(918, 500, light, { selEdge: ["chrome", "YouTube"], ...opts })}${insp}</div>` + foot8();
+  }
+
+  function renderF2(id, light) {
+    const w = 1258, h = 412, p = pal(light);
+    const apps6 = r8Apps.slice(0, 6);
+    const svcs = [
+      { id: "YouTube", name: "YouTube", icon: "youtube", c: 0, val: 11.13 * MB },
+      { id: "GitHub", name: "GitHub", icon: "github", c: 9, val: 4.57 * MB },
+      { id: "Google", name: "Google", icon: "google", c: 6, val: 3.81 * MB },
+      { id: "Steam", name: "Steam", icon: "steam", c: 4, val: 2.07 * MB },
+      { id: "Anthropic", name: "Anthropic", icon: "anthropic", c: 1, val: 0.46 * MB },
+      { id: "Wikipedia", name: "Wikipedia", icon: "wikipedia", c: 5, val: 0.28 * MB },
+      { id: "Discord", name: "Discord", icon: "discord", c: 7, val: 0.16 * MB },
+      { id: "Microsoft", name: "Microsoft", icon: "winupdate", c: 5, val: 0.10 * MB },
+      { id: "Spotify", name: "Spotify", icon: "spotify", c: 2, val: 0.09 * MB },
+    ];
+    const nets = [
+      { id: "Google LLC", name: "Google LLC", val: 14.94 * MB },
+      { id: "Fastly, Inc.", name: "Fastly, Inc.", val: 4.57 * MB },
+      { id: "Valve Corporation", name: "Valve Corp.", val: 2.07 * MB },
+      { id: "Anthropic, PBC", name: "Anthropic", val: 0.46 * MB },
+      { id: "Wikimedia Foundation", name: "Wikimedia", val: 0.28 * MB },
+      { id: "Cloudflare, Inc.", name: "Cloudflare", val: 0.16 * MB },
+      { id: "Microsoft Corporation", name: "Microsoft", val: 0.10 * MB },
+      { id: "Akamai Technologies", name: "Akamai", val: 0.09 * MB },
+    ];
+    const L = layoutColumn(apps6.map(a => ({ ...a, val: a.down + a.up })), h, 34, 14, 24, 9);
+    const M = layoutColumn(svcs, h, 34, 14, 22, 7);
+    const R = layoutColumn(nets, h, 34, 14, 22, 8);
+    const lMap = Object.fromEntries(L.map(n => [n.id, n]));
+    const mMap = Object.fromEntries(M.map(n => [n.id, n]));
+    const rMap = Object.fromEntries(R.map(n => [n.id, n]));
+
+    const e1 = [
+      ["chrome", "YouTube", 11.13 * MB, true], ["chrome", "GitHub", 4.57 * MB, false],
+      ["chrome", "Google", 3.81 * MB, false], ["chrome", "Wikipedia", 0.28 * MB, false],
+      ["steam", "Steam", 2.07 * MB, false], ["claude", "Anthropic", 0.46 * MB, false],
+      ["discord", "Discord", 0.16 * MB, false], ["svchost", "Microsoft", 0.10 * MB, false],
+      ["spotify", "Spotify", 0.09 * MB, false],
+    ];
+    const e2 = [
+      ["YouTube", "Google LLC", 11.13 * MB, 0, true], ["Google", "Google LLC", 3.81 * MB, 6, false],
+      ["GitHub", "Fastly, Inc.", 4.57 * MB, 9, false], ["Steam", "Valve Corporation", 2.07 * MB, 4, false],
+      ["Anthropic", "Anthropic, PBC", 0.46 * MB, 1, false], ["Wikipedia", "Wikimedia Foundation", 0.28 * MB, 5, false],
+      ["Discord", "Cloudflare, Inc.", 0.16 * MB, 7, false], ["Microsoft", "Microsoft Corporation", 0.10 * MB, 5, false],
+      ["Spotify", "Akamai Technologies", 0.09 * MB, 2, false],
+    ];
+    const xL = 216, xM1 = 540, xM2 = 736, xR = 1044;
+    let ribbons = "";
+    e1.forEach(([f, t, v, sel]) => {
+      const a = lMap[f], b = mMap[t];
+      const ha = Math.max(3, a.h * (v / a.val)), hb = Math.max(3, b.h * (v / b.val));
+      const ya = Math.min(a.y + a.off, a.y + a.h - ha), yb = Math.min(b.y + b.off, b.y + b.h - hb);
+      a.off += a.h * (v / a.val); b.off += b.h * (v / b.val);
+      const mid = (xL + xM1) / 2;
+      ribbons += `<path d="M${xL},${ya} C${mid},${ya} ${mid},${yb} ${xM1},${yb} L${xM1},${yb + hb} C${mid},${yb + hb} ${mid},${ya + ha} ${xL},${ya + ha} Z"
+        fill="${p[a.c]}" fill-opacity="${sel ? 0.68 : 0.28}" ${sel ? 'stroke="var(--kraft)" stroke-width="1.2"' : ""}/>`;
+    });
+    const mOff2 = {};
+    e2.forEach(([f, t, v, ci, sel]) => {
+      const a = mMap[f], b = rMap[t];
+      const ha = Math.max(3, a.h * (v / a.val)), hb = Math.max(3, b.h * (v / b.val));
+      const ya = a.y + (mOff2[f] || 0), yb = Math.min(b.y + b.off, b.y + b.h - hb);
+      mOff2[f] = (mOff2[f] || 0) + ha; b.off += b.h * (v / b.val);
+      const mid = (xM2 + xR) / 2;
+      ribbons += `<path d="M${xM2},${ya} C${mid},${ya} ${mid},${yb} ${xR},${yb} L${xR},${yb + hb} C${mid},${yb + hb} ${mid},${ya + ha} ${xM2},${ya + ha} Z"
+        fill="${p[ci]}" fill-opacity="${sel ? 0.68 : 0.26}" ${sel ? 'stroke="var(--kraft)" stroke-width="1.2"' : ""}/>`;
+    });
+
+    const bars = L.map(n => `<rect x="${xL - 6}" y="${n.y}" width="6" height="${n.h}" rx="1.5" fill="${p[n.c]}"/>`).join("") +
+      M.map(n => `<rect x="${xM1}" y="${n.y}" width="5" height="${n.h}" rx="1" fill="var(--dim)"/><rect x="${xM2 - 5}" y="${n.y}" width="5" height="${n.h}" rx="1" fill="var(--dim)"/>`).join("") +
+      R.map(n => `<rect x="${xR}" y="${n.y}" width="6" height="${n.h}" rx="1.5" fill="${n.id === "Google LLC" ? "var(--kraft)" : "var(--dim)"}"/>`).join("");
+
+    const nL = L.map(n => `<div class="r8-fnode${n.id === "chrome" ? " on" : ""}" style="left:8px;top:${n.y}px;width:${xL - 18}px;height:${n.h}px">${tile(n, light, true, true)}<span class="ell" style="flex:1">${n.name}</span><span class="meta">${fmtB(n.val)}</span></div>`).join("");
+    const nM = M.map(n => `<div class="r8-fnode right${n.id === "YouTube" ? " on" : ""}" style="left:${xM1 + 8}px;top:${n.y}px;width:${xM2 - xM1 - 16}px;height:${n.h}px"><span style="display:flex;align-items:center;gap:6px;min-width:0">${tile(n, light, true, false)}<span class="ell">${n.name}</span></span><span class="meta">${fmtB(n.val)}</span></div>`).join("");
+    const nR = R.map(n => `<div class="r8-fnode right" style="left:${xR + 10}px;top:${n.y}px;width:${w - xR - 18}px;height:${n.h}px"><span class="ell">${n.name}</span><span class="meta">${fmtB(n.val)}</span></div>`).join("");
+
+    const ytHosts = r8Hosts.filter(x => x.app === "chrome" && x.service === "YouTube");
+    const drawer = `<div class="r8-fdrawer">
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px">
+        ${tile(appById.chrome, light, true, true)} <b>Google Chrome</b> <span class="mute">→</span> ${tile(ytHosts[0], light, true, false)} <b>YouTube</b> <span class="mute">→</span> <b>Google LLC</b>
+        <span class="spacer"></span><span class="num in">↓ 10.94 MB</span><span class="num out">↑ 0.19 MB</span><span class="mute num">8,093 pk</span>
+      </div>
+      <div class="r8-fdrawer-grid">${ytHosts.map(x => `<div class="r8-fdrawer-card">${tile(x, light, true, false)}<div class="ell"><div class="ell num" style="font-size:11px">${x.host}</div><div class="mute" style="font-size:10.5px"><span class="stamp">${x.cc}</span> ${x.city}</div></div><span class="num in" style="font-size:11.5px">${fmtB(x.down)}</span></div>`).join("")}</div>
+    </div>`;
+
+    document.getElementById(id).innerHTML = titlebar8(2) + flowBar({ colMode: "Networks", range: "1h" }) +
+      `<div class="r8-fstage" style="height:${h}px">
+        <div class="r8-fcolhead" style="left:14px">apps</div>
+        <div class="r8-fcolhead" style="left:${xM1 + 10}px">services</div>
+        <div class="r8-fcolhead" style="left:${xR + 10}px">networks (ASNs)</div>
+        <svg width="${w}" height="${h}">${ribbons}${bars}</svg>${nL}${nM}${nR}
+      </div>${drawer}` + foot8();
+  }
+
+  function renderF3(id, light) {
+    const p = pal(light);
+    const appsAll = r8Apps.slice(0, 8);
+    const svcKeys = ["YouTube", "GitHub", "Google", "Steam", "Anthropic", "Wikipedia", "Fastly", "Discord", "Microsoft", "Spotify"];
+    const svcTotals = svcKeys.map(s => {
+      const hs = r8Hosts.filter(h => h.service === s);
+      return { id: s, name: s, icon: hs[0].icon, c: hs[0].c, val: hs.reduce((a, b) => a + b.down + b.up, 0), hosts: hs };
+    });
+
+    const rowH = 52;
+    const inlineH = 74;
+    let yL = 0;
+    const lPos = appsAll.map(a => { const y = yL; yL += rowH; return { ...a, y, h: rowH }; });
+    let yR = 0;
+    const rPos = svcTotals.map(s => {
+      const exp = s.id === "YouTube";
+      const h = (exp ? rowH + inlineH : rowH);
+      const out = { ...s, y: yR, h, exp };
+      yR += h;
+      return out;
+    });
+
+    const svgW = 660, svgH = 456;
+    const lMap = Object.fromEntries(lPos.map(x => [x.id, x]));
+    const rMap = Object.fromEntries(rPos.map(x => [x.id, x]));
+    const edges = [];
+    r8Hosts.forEach(hst => {
+      if (!lMap[hst.app] || !rMap[hst.service]) return;
+      const ex = edges.find(e => e.from === hst.app && e.to === hst.service);
+      if (ex) ex.val += hst.down + hst.up;
+      else edges.push({ from: hst.app, to: hst.service, val: hst.down + hst.up });
+    });
+
+    let ribbons = "";
+    edges.forEach(e => {
+      const a = lMap[e.from], b = rMap[e.to];
+      const y1 = a.y + rowH / 2, y2 = b.y + rowH / 2;
+      if (y1 > svgH || y2 > svgH) return;
+      const sel = e.from === "chrome";
+      const sw = sel ? Math.max(4, Math.min(26, (e.val / (11.2 * MB)) * 26)) : 2.5;
+      const fill = a.c === null ? "#7b808a" : p[a.c];
+      ribbons += `<path d="M0,${y1} C${svgW * 0.45},${y1} ${svgW * 0.55},${y2} ${svgW},${y2}" fill="none" stroke="${fill}" stroke-width="${sw.toFixed(1)}" stroke-opacity="${sel ? (e.to === "YouTube" ? 0.72 : 0.45) : 0.14}"/>`;
+    });
+
+    const leftCol = `<div class="r8-frail-col left">
+      <div class="listhead"><span>apps (9)</span><span class="spacer"></span><span>all · scroll</span></div>
+      <div>${lPos.map(a => `<div class="r8-frail-row${a.id === "chrome" ? " on" : ""}" style="height:${rowH}px">
+        ${tile(a, light, false, true)}
+        <div class="ell"><b style="font-weight:600">${a.name}</b><div class="mute num" style="font-size:10.5px">${a.exe}</div></div>
+        <span class="num in" style="font-size:12px">${fmtB(a.down)}</span>
+      </div>`).join("")}</div>
+    </div>`;
+
+    const rightCol = `<div class="r8-frail-col right">
+      <div class="listhead"><span>services (11)</span><span class="spacer"></span><span>click to peek</span></div>
+      <div>${rPos.map(s => {
+        const dim = !r8Hosts.some(h => h.app === "chrome" && h.service === s.id);
+        return `<div class="r8-frail-row${s.exp ? " on" : ""}" style="height:${rowH}px;opacity:${dim ? 0.42 : 1}">
+          ${tile(s, light, true, false)}
+          <div class="ell"><b style="font-weight:600">${s.name}</b><div class="mute" style="font-size:10.5px">${s.hosts.length} host${s.hosts.length > 1 ? "s" : ""}</div></div>
+          <span class="num in" style="font-size:12px">${fmtB(s.val)}</span>
+        </div>${s.exp ? `<div class="r8-frail-inline">${s.hosts.map(h => `<div><span class="ell num">${h.host}</span><span class="num in">${fmtB(h.down)}</span></div>`).join("")}</div>` : ""}`;
+      }).join("")}</div>
+    </div>`;
+
+    document.getElementById(id).innerHTML = titlebar8(2) + flowBar({ colMode: "Services", range: "1h" }) +
+      `<div class="r8-frails">${leftCol}<div style="display:flex;flex-direction:column;min-width:0"><div class="listhead"><span>Google Chrome → 5 services</span><span class="spacer"></span><span class="mute">other apps dimmed</span></div><svg width="${svgW}" height="${svgH}" style="display:block">${ribbons}</svg></div>${rightCol}</div>` + foot8();
+  }
+
+  renderF1("R8_F1", false);
+  renderF2("R8_F2", false);
+  renderF3("R8_F3", false);
+  renderF1("R8_F1_L", true);
+
+  // Flow states (2x2 grid)
+  const netHosts = r8Hosts.filter(h => h.net === "Google LLC");
+  const stressApps = [
+    { id: "edge", name: "Microsoft Edge WebView2 Runtime", exe: "msedgewebview2.exe", c: 6, icon: null, down: 1284.6 * MB, up: 18.2 * MB },
+    { id: "chrome", name: "Google Chrome", exe: "chrome.exe", c: 0, icon: "chrome", down: 4.2 * MB, up: 0.4 * MB },
+    { id: "unknown", name: "Unknown app", exe: "", c: null, icon: null, down: 0.9 * MB, up: 0.1 * MB },
+    { id: "parcel", name: "Parcel", exe: "parcel-service.exe", c: 3, icon: "parcel", down: 0.04 * MB, up: 0.005 * MB },
+  ];
+  const stressHosts = [
+    { app: "edge", service: "Microsoft", icon: "winupdate", c: 5, host: "rr5---sn-4g5lznlz.c.drive.google.com.edgekey-staging-very-long-hostname.net", cc: "US", city: "Council Bluffs", asn: 16509, net: "Amazon.com, Inc.", pk: 987654, down: 1284.6 * MB, up: 18.2 * MB },
+    { app: "chrome", service: "YouTube", icon: "youtube", c: 0, host: "www.youtube.com", cc: "BE", city: "Saint-Ghislain", asn: 15169, net: "Google LLC", pk: 4100, down: 4.2 * MB, up: 0.4 * MB },
+    { app: "unknown", service: "Local network", icon: null, c: null, host: "192.168.1.1", cc: null, city: null, asn: null, net: null, pk: 310, down: 0.9 * MB, up: 0.1 * MB },
+    { app: "parcel", service: "Datadog", icon: "datadog", c: 8, host: "http-intake.logs.us5.datadoghq.com", cc: "US", city: "Ashburn", asn: 396982, net: "Google Cloud", pk: 12, down: 0.04 * MB, up: 0.005 * MB },
+  ];
+  const stressStage = (() => {
+    // Render stress Sankey referencing stressApps temporarily
+    const saved = { ...appById };
+    stressApps.forEach(a => (appById[a.id] = a));
+    const s = sankey2Col(618, 286, false, { hosts: stressHosts, compact: true, maxLeft: 4, maxRight: 4, selEdge: ["parcel", "Datadog"] });
+    Object.keys(appById).forEach(k => delete appById[k]);
+    Object.assign(appById, saved);
+    return s;
+  })();
+
+  const flowStates = [
+    ["1 · Networks mode + right node selected", "",
+      titlebar8(2, [["", "capturing"]]) + flowBar({ colMode: "Networks", range: "1h", compact: true }) +
+      sankey2Col(618, 276, false, { colMode: "Networks", selRight: "Google LLC", compact: true, maxLeft: 5, maxRight: 5 }) +
+      `<div class="listhead" style="border-top:1px solid var(--line)"><span>→ <span style="text-transform:none">Google LLC (AS15169)</span></span><span class="spacer"></span><span class="in">↓ 14.55 MB</span></div>` +
+      netHosts.slice(0, 2).map(h => `<div class="r8-drow">${tile(h, false, true, false)}<div class="ell">${h.service} · <span class="mute num">${h.host}</span></div><span class="num in">${fmtB(h.down)}</span></div>`).join("") + foot8()],
+    ["2 · Stress: 1000:1 volume skew & long names", "",
+      titlebar8(2, [["", "capturing"]]) + flowBar({ colMode: "Services", range: "24h", compact: true }) + stressStage +
+      `<div class="mute" style="padding:8px 14px;border-top:1px solid var(--line);font-size:11px">3 px minimum ribbon keeps tiny flows clickable; long names truncate with full path/host on hover.</div>` + foot8()],
+    ["3 · All quiet", "",
+      titlebar8(2, [["", "capturing"]]) + flowBar({ colMode: "Services", range: "5m", compact: true }) +
+      `<div class="center" style="height:286px"><div><div style="font-size:15px;font-weight:600">No flows in the last 5 minutes.</div><p class="mute" style="margin:4px 0 12px">Switch to <b>1h</b>, <b>24h</b> or <b>30d</b> to trace earlier traffic.</p><span class="btn ghost">Show last hour</span></div></div>` + foot8()],
+    ["4 · Narrow 900 px minimum window fit (scaled to card)", "",
+      `<div style="width:618px;height:278px;overflow:hidden"><div style="transform:scale(.686);transform-origin:top left;width:900px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--win)">` +
+      titlebar8(2) + flowBar({ colMode: "Services", range: "1h" }) +
+      `<div class="r8-fbody" style="grid-template-columns:1fr 270px;height:316px">${sankey2Col(628, 316, false, { compact: true, selEdge: ["chrome", "YouTube"], maxLeft: 5, maxRight: 6 })}${flowInspector(`<span class="ell">Chrome</span>`, `<span>YouTube</span>`, r8Hosts.filter(h => h.app === "chrome" && h.service === "YouTube").slice(0, 3), false, "1h")}</div>` +
+      foot8() + `</div></div><div class="mute" style="font-size:11px;margin-top:8px">900 px window minWidth scaled to fit card: both columns + 270 px inspector stay readable.</div>`],
+  ];
+  document.getElementById("R8_FLOW_STATES").innerHTML = flowStates.map(([t, cls, html]) =>
+    `<div class="state"><h4>${t}</h4><div class="win ${cls}" style="${t.startsWith("4") ? "border:0;box-shadow:none;background:none" : ""}">${html}</div></div>`).join("");
+
+  // ---- 3. TRAY FLYOUT
+  const p3Shares = (light) => {
+    const p = pal(light);
+    return [
+      { name: "Chrome", c: p[6], share: 0.6 },
+      { name: "Steam", c: p[4], share: 0.16 },
+      { name: "Claude", c: p[1], share: 0.09 },
+      { name: "Discord", c: p[7], share: 0.06 },
+      { name: "other", c: "#7b808a", share: 0.09 },
+    ];
+  };
+  function flyGraph(w, h, light, opts = {}) {
+    const data = opts.quiet ? series(60, 3, true) : series(60, 9);
+    const mid = h * 0.72, dExt = mid - 8, uExt = h - mid - 6;
+    const umax = Math.max(0.01, ...data.map(p => p.u));
+    const dv = data.map(p => opts.quiet ? p.d * 0.3 : p.d);
+    const uv = data.map(p => (opts.quiet ? p.u * 0.3 : p.u) / umax);
+    const x = i => ((i / (data.length - 1)) * w).toFixed(1);
+    let body = "";
+    if (opts.two) {
+      const up = dv.map((v, i) => `${x(i)},${(mid - v * dExt).toFixed(1)}`).join(" ");
+      const dn = uv.map((v, i) => `${x(i)},${(mid + v * uExt).toFixed(1)}`).join(" ");
+      body = `<polygon points="0,${mid} ${up} ${w},${mid}" style="fill:var(--in)" fill-opacity=".35"/><polyline points="${up}" fill="none" style="stroke:var(--in)" stroke-width="1.3"/>
+        <polygon points="0,${mid} ${dn} ${w},${mid}" style="fill:var(--out)" fill-opacity=".3"/><polyline points="${dn}" fill="none" style="stroke:var(--out)" stroke-width="1.2"/>`;
+    } else {
+      const sh = p3Shares(light);
+      const upSh = sh.map((s, k) => ({ ...s, share: upShares[k].share }));
+      body = bands(w, mid, dExt, dv, sh, 1, 0.82) + bands(w, mid, uExt, uv, upSh, -1, 0.42);
+    }
+    return `<svg width="${w}" height="${h}" style="display:block">${body}<line x1="0" x2="${w}" y1="${mid}" y2="${mid}" style="stroke:var(--dim)"/>
+      <text x="6" y="11" style="fill:var(--mute)" font-size="9.5" font-family="Cascadia Mono,Consolas,monospace">${opts.quiet ? "▲ 12 KB/s" : opts.stress ? "▲ 1.2 GB/s" : "▲ 4.1 MB/s"} · 60s</text></svg>`;
+  }
+
+  function flyShell(id, opts = {}) {
+    const light = !!opts.light;
+    const w = opts.wide ? 460 : opts.w || 360;
+    const dotColor = opts.offline ? "var(--bad)" : opts.etw ? "var(--warn)" : "var(--ok)";
+    const rates = opts.offline ? `<span class="mute">service stopped</span>`
+      : opts.quiet ? `<span class="in">↓ 0 B/s</span><span class="out">↑ 0.4 KB/s</span>`
+      : opts.stress ? `<span class="in">↓ 1,184 MB/s</span><span class="out">↑ 94 MB/s</span>`
+      : `<span class="in">↓ 4.1 MB/s</span><span class="out">↑ 96 KB/s</span>`;
+    const head = `<div class="r8-flyhead"><div class="brand">${box(14)}parcel <i style="width:6px;height:6px;border-radius:50%;background:${dotColor};display:inline-block"></i></div><div class="rates">${rates}</div></div>`;
+    const banner = opts.etw ? `<div class="r8-fly-banner"><span>ETW only · no packet counts</span><span class="btn" style="padding:2px 8px;font-size:11px">Get Npcap</span></div>` : "";
+    const graph = opts.offline ? `<div class="center" style="padding:26px 16px"><div style="font-weight:600;margin-bottom:4px">Capture service isn't running</div><div class="mute" style="font-size:11.5px;margin-bottom:10px">Open Parcel to start recording again.</div><span class="btn">Open Parcel</span></div>`
+      : flyGraph(w - 2, 68, light, opts);
+
+    let body = "";
+    if (!opts.offline) {
+      if (opts.quiet) {
+        body = `<div class="center" style="padding:20px 14px;font-size:12px" class="mute"><div><b>All quiet.</b><div class="mute" style="margin-top:2px">Just a few keep-alives in the last minute.</div></div></div>`;
+      } else if (opts.wide) {
+        const list = r8Apps.slice(0, 4);
+        const max = list[0].down + list[0].up;
+        const left = `<div><div class="listhead"><span>apps · 60s</span></div>${list.map(a => `<div class="r8-flyrow">${tile(a, light, false, true)}<span class="ell">${a.name}</span><span class="num in" style="font-size:11.5px">${fmtB(a.down)}</span><div class="bar"><b style="width:${(a.down / max) * 100}%;background:var(--in)"></b></div></div>`).join("")}</div>`;
+        const right = `<div><div class="listhead"><span>top services</span></div>${r8Hosts.slice(0, 4).map(h => `<div class="r8-flyrow" style="grid-template-columns:18px minmax(0,1fr) auto">${tile(h, light, true, false)}<span class="ell">${h.service} <span class="stamp">${h.cc}</span></span><span class="num in" style="font-size:11.5px">${fmtB(h.down)}</span></div>`).join("")}</div>`;
+        body = `<div class="r8-flysplit">${left}${right}</div>`;
+      } else {
+        const list = opts.stress ? [
+          { ...r8Apps[4], name: "Host Process for Windows Services", down: 1184 * MB, up: 94 * MB },
+          ...r8Apps.slice(0, 3),
+        ] : r8Apps.slice(0, opts.expand ? 4 : 5);
+        const max = list[0].down + list[0].up;
+        body = list.map((a, idx) => {
+          const isExp = opts.expand && idx === 0;
+          const row = `<div class="r8-flyrow${isExp ? " on" : ""}">${tile(a, light, false, true)}<span class="ell"><b>${a.name}</b></span><span class="num in" style="font-size:11.5px">${fmtB(a.down)}</span><div class="bar"><b style="width:${(a.down / max) * 100}%;background:var(--in)"></b><b style="width:${(a.up / max) * 100}%;background:var(--out)"></b></div></div>`;
+          const peekHosts = opts.stress ? [
+            { service: "Microsoft", icon: "winupdate", c: 5, host: "rr5---sn-4g5lznlz.c.drive.google.com.edgekey-staging-very-long-hostname.net", cc: "US", down: 920 * MB },
+            r8Hosts[0], r8Hosts[1],
+          ] : r8Hosts.filter(h => h.app === "chrome").slice(0, 3);
+          const peek = isExp ? `<div class="r8-peek">${peekHosts.map(h => `<div class="r8-peekrow">${tile(h, light, true, false)}<span class="ell">${h.service} <span class="mute num">${h.host}</span></span><span class="stamp">${h.cc}</span><span class="num in">${fmtB(h.down)}</span></div>`).join("")}<div class="r8-peekfoot"><span>active hosts</span><span>Open in Live ↗</span></div></div>` : "";
+          return row + peek;
+        }).join("");
+      }
+    }
+
+    const foot = `<div class="r8-flyfoot"><span>today <span class="in">↓ 26.2 GB</span> · <span class="out">↑ 1.41 GB</span></span><span style="color:var(--kraft);font-weight:600">Open Parcel ↗</span></div>`;
+    const tbRate = opts.offline ? `<span class="mute">offline</span>`
+      : opts.quiet ? `<span class="in">↓0</span><span class="out">↑0.0</span> KB/s`
+      : opts.stress ? `<span class="in">↓1.2</span><span class="out">↑0.1</span> GB/s`
+      : `<span class="in">↓4.1</span><span class="out">↑0.1</span> MB/s`;
+    const tb = `<div class="taskbar" style="align-self:stretch;margin:12px -18px 0"><span>^</span> ${box(14)} ${tbRate} &nbsp; 14:32</div>`;
+    return `<div class="desk${light ? " desk-light" : ""}"><div class="r8-fly${opts.wide ? " wide" : ""}${light ? " light" : ""}" style="width:${w}px">${head}${banner}${graph}${body}${foot}</div>${tb}</div>`;
+  }
+
+  // Row 1: M3a and M3b
+  document.getElementById("R8_TRAY_ROW1").innerHTML = `
+    <div class="opt"><h4><span class="code">M3a</span>Quiet glance</h4>${flyShell("m3a")}<p>Rates, 60 s H3 graph and top 5 apps. Clicking any app jumps straight to it in the Live tab; click-away closes the flyout.</p></div>
+    <div class="opt"><h4><span class="code">M3b</span>Peek-able <span class="pickbadge">CLAUDE'S PICK</span></h4>${flyShell("m3b", { w: 380, expand: true })}<p><b>Why the pick:</b> still one compact glance, but clicking an app expands its top 3 active hosts inline with favicons and country stamps before you even open the full window.</p></div>`;
+
+  // Row 2: M3c and Tray icon states + right-click menu
+  const trayIconBadge = (dotColor, title, sub) => {
+    const svg = s => `<svg width="${s}" height="${s}" viewBox="0 0 16 16"><path d="M8 1.5 14 4.5v7L8 14.5 2 11.5v-7z" fill="none" stroke="#c8955a" stroke-width="1.4" stroke-linejoin="round"/><path d="M2 4.5 8 7.5l6-3M8 7.5v7" fill="none" stroke="#c8955a" stroke-width="1.4" stroke-linejoin="round"/>${dotColor ? `<circle cx="13" cy="13" r="3" fill="${dotColor}" stroke="#121418" stroke-width="1"/>` : ""}</svg>`;
+    return `<div class="r8-icard"><div class="sizes">${svg(32)}${svg(16)}</div><div><b>${title}</b><div class="mute" style="font-size:10.5px">${sub}</div></div></div>`;
+  };
+  const trayPanel = `<div class="opt"><h4><span class="code">Tray</span>Icon states, tooltip &amp; right-click menu</h4>
+    <div class="win" style="padding:14px">
+      <div class="r8-iconbox">
+        ${trayIconBadge(null, "Capturing", "Npcap + ETW ok")}
+        ${trayIconBadge("#f2c14e", "ETW only", "amber badge")}
+        ${trayIconBadge("#ef6f6c", "Service offline", "red badge")}
+      </div>
+      <div class="desk" style="padding:14px 14px 0;gap:10px">
+        <div class="r8-menu">
+          <div class="r8-mitem hi"><span>Open Parcel</span><span class="mute num" style="font-size:10px">click</span></div>
+          <div class="r8-mitem"><span>Settings</span><span class="mute">⚙</span></div>
+          <div class="r8-mdiv"></div>
+          <div class="r8-mitem"><span>Quit Parcel</span></div>
+          <div class="r8-mnote">Capture service keeps recording.</div>
+        </div>
+        <div class="taskbar" style="align-self:stretch;margin:6px -14px 0">
+          <span class="pill" style="background:var(--panel);border-color:var(--line)">Parcel — ↓ 4.1 MB/s · ↑ 96 KB/s</span>
+          <span class="spacer"></span>${box(14)} <span>14:32</span>
+        </div>
+      </div>
+    </div>
+    <p>Hover shows live ↓/↑ in the Windows tooltip. Left-click toggles the flyout; <b>✕</b> on the main window hides to tray; right-click <b>Quit Parcel</b> closes the UI only.</p>
+  </div>`;
+
+  document.getElementById("R8_TRAY_ROW2").innerHTML = `
+    <div class="opt"><h4><span class="code">M3c</span>Split dashboard card</h4>${flyShell("m3c", { wide: true })}<p>460 px two-column card pairing top apps on the left with top remote services and countries on the right. Quickest summary, widest footprint over the taskbar.</p></div>
+    ${trayPanel}`;
+
+  // Tray states (2-column grid of M3b)
+  document.getElementById("R8_TRAY_STATES").innerHTML = [
+    ["1 · M3b in L1 Paper light", { w: 380, expand: true, light: true }],
+    ["2 · All quiet", { w: 380, quiet: true }],
+    ["3 · ETW only (no Npcap)", { w: 380, etw: true, expand: true }],
+    ["4 · Service offline", { w: 380, offline: true }],
+    ["5 · Stress (1.2 GB/s, long names)", { w: 380, stress: true, expand: true }],
+    ["6 · 2-colour graph mode", { w: 380, two: true, expand: true }],
+  ].map(([t, opts], k) => `<div class="opt"><h4>${t}</h4>${flyShell("m3s" + k, opts)}</div>`).join("");
+})();
+
+if (location.hash) {
+  const target = document.querySelector(location.hash);
+  if (target) { target.scrollIntoView(); }
+}
 </script>
 </body>
 </html>
