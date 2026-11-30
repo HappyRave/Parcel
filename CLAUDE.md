@@ -36,8 +36,9 @@ with Npcap (`runner::session`; the live seconds survive, clients reconnect). DB-
 report bytes (`Status.geo_progress`). Later, the "Not recording" banner opens the service step
 and the "ETW only" banner the Npcap step. `pnpm package` builds the release service, ships it as a
 Tauri sidecar (`tauri.bundle.conf.json`, `scripts/sidecar.mjs`), builds the signed NSIS installer,
-and writes `latest.json`; in dev the app finds the service in `target\debug`. `/?mock&firstrun` runs
-the wizard against the fake backend.
+and writes `latest.json` locally; GitHub Actions (`.github/workflows/release.yml`) builds and
+publishes releases on `v*` tags. In dev the app finds the service in `target\debug`. `/?mock&firstrun`
+runs the wizard against the fake backend.
 
 Icons (R6 I3, built 2026-11-30): `Tile.svelte` shows an icon on a paper plate (apps ringed in
 their colour), a letter tile until it loads or when there is none, and asks again after a miss
@@ -166,8 +167,8 @@ target\debug\parcel-service.exe install   # admin: register + start the Parcel s
 cargo run -p parcel-service -- console --record events.jsonl   # also dump every Event (holds real hostnames: never commit one)
 pnpm tauri dev                           # the app, unelevated, connects to \\.\pipe\parcel
 pnpm dev                                 # UI only in a browser; open /?mock for the fake backend
-pnpm package [-Notes "..."]              # signed per-machine NSIS installer + sidecar + latest.json
-pnpm release -Version x.y.z -Notes "..." # checks, optional bump, build, GitHub release + verify
+pnpm package [-Notes "..."]              # local signed per-machine NSIS installer + sidecar + latest.json
+pnpm release -Version x.y.z [-Notes ...] # checks, bump, commit, tag vX.Y.Z, push (triggers GitHub Actions)
 cargo test --workspace; pnpm test; pnpm check
 cargo fmt --all; cargo clippy --workspace --all-targets
 ```
@@ -297,8 +298,9 @@ Spike findings to keep:
   meanwhile.
 - **DB-IP**: the service downloads the new monthly file itself (that traffic shows as Parcel's).
 - **Brand table**: hand-curated JSON in the repo (~200 domains to start), ASN owner as fallback.
-- **Shipping**: NSIS installer (registers the service) on GitHub Releases with Tauri's updater.
-  Code signing starts at the first public release.
+- **Shipping**: per-machine NSIS installer (registers the service via `hooks.nsh`) built and
+  published on GitHub Releases by `.github/workflows/release.yml` on `v*` tags, with Tauri's
+  updater (`latest.json`). Code signing starts at the first public release.
 - **Tests**: core unit tests, recorded-capture replays through the pipeline, Playwright over
   WebView2 for the GUI (gitgud's approach). Claude's default from the global testing rule, not
   separately asked.
