@@ -89,11 +89,11 @@ jobs:
               $tagNotes = ((git tag -l --format='%(contents)' $env:GITHUB_REF_NAME) -join "`n").Trim()
             }
           }
-          $footer = @'
-Windows 10/11 (64-bit) per-machine NSIS installer. Registers and starts the `Parcel` capture service automatically.
-
-> **Note:** The installer is not Authenticode-signed yet (code signing starts at the first public release), so Windows SmartScreen may warn on first run (**More info -> Run anyway**). In-app updates are Ed25519-signed and verified automatically.
-'@
+          $footer = @(
+            'Windows 10/11 (64-bit) per-machine NSIS installer. Registers and starts the `Parcel` capture service automatically.'
+            ''
+            '> **Note:** The installer is not Authenticode-signed yet (code signing starts at the first public release), so Windows SmartScreen may warn on first run (**More info -> Run anyway**). In-app updates are Ed25519-signed and verified automatically.'
+          ) -join "`n"
           $body = if ($tagNotes) { "$tagNotes`n`n$footer" } else { $footer }
           @(
             "body<<RELEASE_BODY_EOF"
