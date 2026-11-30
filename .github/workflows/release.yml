@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish GitHub release'
+        type: boolean
+        default: false
 
 jobs:
   release:
@@ -36,6 +41,8 @@ jobs:
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
 
       - name: Verify versions match
         shell: pwsh
@@ -62,7 +69,14 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Rust tests
-        run: cargo test --workspace
+        shell: pwsh
+        run: |
+          cargo test --workspace -- --test-threads=1 --nocapture
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "=== Windows Application crash events ==="
+            Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+            exit $LASTEXITCODE
+          }
 
       - name: Frontend typecheck
         run: pnpm check
@@ -79,6 +93,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Resolve release notes
+        if: github.ref_type == 'tag' || inputs.publish
         id: notes
         shell: pwsh
         run: |
@@ -102,6 +117,7 @@ jobs:
           ) | Add-Content -Path $env:GITHUB_OUTPUT -Encoding utf8
 
       - name: Build and publish release
+        if: github.ref_type == 'tag' || inputs.publish
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
