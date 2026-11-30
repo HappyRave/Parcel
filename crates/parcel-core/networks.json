@@ -1,0 +1,18 @@
+{
+  "Akamai": ["Akamai International", "Akamai Technologies"],
+  "Amazon": ["Amazon Data Services Ireland", "Amazon Technologies", "Amazon.com", "Amazon.com Services"],
+  "Cloudflare": ["Cloudflare London", "Cloudflare Sydney"],
+  "Edgio": ["Edgecast", "Limelight Networks"],
+  "Google": ["Google Cloud EMEA", "Google Ireland", "Google Singapore Pte"],
+  "Hetzner": ["Hetzner Online"],
+  "Meta": ["Facebook"],
+  "Netflix": ["Netflix Streaming Services"],
+  "OpenAI": ["OpenAI OpCo"],
+  "OVHcloud": ["OVH"],
+  "Steam": ["Valve"],
+  "Telegram": ["Telegram Messenger"],
+  "Wikipedia": ["Wikimedia Foundation"],
+  "WordPress": ["Automattic"],
+  "X": ["Twitter"],
+  "Yandex": ["Yandex.Cloud", "Yandex.Telecom"]
+}

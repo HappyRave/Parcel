@@ -8,7 +8,7 @@ use std::time::Duration;
 use parcel_ipc::messages::{AppRate, HostRate, Tick};
 
 use crate::event::{Dir, Event, Flow, Millis, NameSource, Proto, now_millis};
-use crate::geo::{Geo, org_name};
+use crate::geo::Geo;
 use crate::naming::{Named, Naming};
 use crate::process::{App, Processes};
 
@@ -267,9 +267,8 @@ impl<P: Processes> Engine<P> {
                 let key = named.map_or_else(|| ip.to_string(), |n| n.host.clone());
                 let h = hosts.entry(key).or_insert_with_key(|host| {
                     let place = geo.place(ip);
-                    // A bare IP is named after whoever runs its network.
                     let service = named.map_or_else(
-                        || place.network.as_deref().map(org_name),
+                        || self.naming.bare_ip(ip, place.network.as_deref()),
                         |n| n.service.clone(),
                     );
                     HostRate {

@@ -40,18 +40,24 @@ History (`store.rs`): `parcel.db` in the data folder, WAL. Tables `apps`, `hosts
 metadata) and `minute` / `hour` / `day` totals keyed (t, app, host), never packets. The
 `Recorder` folds ticks into the current minute and writes all three resolutions in one
 transaction when the minute ends (and on shutdown); minute rows go after 24 h, hour rows after
-30 days, day rows never. Day keys are local calendar days (Claude's pick: "today" follows the
-user's clock, the UTC offset taken at write time). `Store::usage` reads the finest table still
+30 days, day rows never. Day keys are local calendar days (decided 2026-11-30, the owner
+picked "Local midnight": "today" follows the user's clock, the UTC offset taken at write time). `Store::usage` reads the finest table still
 covering the range's start, so edges snap to that resolution. The app asks through the pipe
 (`Request::Usage` → `Reply::Usage`, matched by id between ticks); the service answers from a
 read-only connection on a blocking thread.
 
 Naming (`naming.rs`): hostname → registered domain (`psl`) → `brands.json` on the registered
 domain, else on the public suffix (so `x.github.io` is GitHub) → service = brand, else the
-registered domain. A bare IP's service is its AS organization without legal suffixes
-(`geo::org_name`: "Fastly, Inc." → "Fastly"). `brands.json` (brand → domains, 200+ domains) is
-Claude's draft, 2026-11-23, not yet reviewed by the owner; a test keeps every entry a lowercase
-registered domain or public suffix, listed once.
+registered domain. A bare IP (`Naming::bare_ip`) is "Local network" when it's LAN-side
+(private, link-local, loopback, multicast, broadcast; not carrier-grade NAT), else its AS
+organization without legal suffixes (`geo::org_name`: "Fastly, Inc." → "Fastly") put through
+`networks.json` (brand → network names: "Amazon.com" → Amazon, "Facebook" → Meta). `brands.json`
+(350 brands, 830+ domains) is Claude's draft. The owner reviewed it against real traffic on
+2026-11-30: took the proposed additions, asked to "get as much as possible of the most
+important brands", wanted the network aliases and "Local network", and kept Facebook /
+Instagram / WhatsApp / Meta "apart". Tests keep every domain a lowercase registered domain or
+public suffix listed once, and every network name cleaned, listed once, under a brand that
+exists in `brands.json`.
 
 GeoIP (`geo.rs`, `parcel-service/src/dbip.rs`): DB-IP City Lite + ASN Lite, memory-mapped, in
 the data folder (`PARCEL_DATA`, else `%ProgramData%\Parcel`) as `dbip-{city,asn}-lite-YYYY-MM.mmdb`.
@@ -78,7 +84,7 @@ drops the cached app for a reused pid. Verified 2026-11-23: five 0.25 s curl dow
 all attributed to curl. Without ETW (no admin) an exited process is still "Process <pid>".
 Apps are keyed by exe path (decided 2026-11-23, the owner: "Keep path identity", so two exes
 with one description stay two rows) and named by the exe's `FileDescription` (what Task Manager shows),
-else its file name (Claude's pick; curl shows as "The curl executable"). pids 0 and 4 are
+else its file name (decided 2026-11-30, the owner picked "Description, else file"; curl shows as "The curl executable"). pids 0 and 4 are
 "System", the service itself "Parcel", an unreadable pid "Process <pid>". Hosts take the SNI
 name, else the DNS name, else the IP. Without admin, ETW is off and ownership comes from the
 poll alone, so short-lived flows can land in "Unknown app". ETW bytes (no-Npcap mode) are not
@@ -104,7 +110,7 @@ crates/parcel-core      portable logic: event.rs (the Event stream), capture.rs 
                         packet.rs (Ethernet frame → Packet, DNS reply / TLS SNI → Hostname),
                         process.rs (App, the Processes trait), geo.rs (DB-IP lookup),
                         store.rs (SQLite history, Recorder),
-                        naming.rs + brands.json
+                        naming.rs + brands.json + networks.json
                         (hostname → service); tests/replay.rs replays
                         tests/fixtures/*.jsonl (hand-written, documentation IPs only)
 crates/parcel-ipc       messages.rs (wire types, PROTOCOL), frame.rs (u32 LE length + JSON),
@@ -259,7 +265,17 @@ Design rounds live on `design/lab/index.html` (`design-round` skill), never deci
   - Window: custom title bar as drawn (decorations off; brand, tabs, status pills, own
     min / max / close; draggable). Windows' snap-layout flyout on the maximize button is lost.
   - App colours: stable per app, the exe path hashed into a fixed 10-colour palette (two apps
-    can share a colour); "other" and Unknown app are grey. The palette itself is Claude's pick.
+    can share a colour); "other" and Unknown app are grey. Palette replaced by R5 below.
   - Live graph: the top 4 apps of the window get their own band, the rest fold into "other".
+- **R5 app colours (decided 2026-11-30):** the owner: "P3 And P4 (P3 by default, but can change in
+  settings)", and "k2".
+  - Palettes P3 Postal inks (default) and P4 Vivid, each with its own dark and light values (OKLCH
+    in the lab page's R5 script). A palette choice joins the S1 settings sheet (came with the verdict,
+    the row itself not drawn).
+  - K2: while two apps with their own band share a hashed colour, the lower-ranked one takes the
+    next free palette colour; otherwise colours stay the hash's.
+  - Tiles (decided 2026-11-30, the owner: "Dark letters"): a colour where white letters fall under
+    3:1 contrast gets dark letters (`#1a1206`), as drawn.
+  - Not applied in the app yet.
 - **Parcel's own traffic (decided 2026-11-23):** the owner: "Parcel's own favicon traffic is shown as
   Parcel's traffic". Parcel is listed like any other app.

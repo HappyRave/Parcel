@@ -1,7 +1,15 @@
 use std::collections::{BTreeMap, HashMap};
+use std::net::IpAddr;
+
+use crate::geo::org_name;
 
 /// Hand-curated: brand → the registered domains it serves from.
 const BRANDS: &str = include_str!("../brands.json");
+/// Hand-curated: brand → network names (AS organizations, legal suffix dropped) it runs.
+const NETWORKS: &str = include_str!("../networks.json");
+
+/// The service of LAN, link-local, loopback and multicast addresses.
+pub const LOCAL_NETWORK: &str = "Local network";
 
 /// What a hostname is shown as.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,17 +25,45 @@ pub struct Named {
 /// Names remotes: hostname → registered domain (public suffix list) → brand table.
 pub struct Naming {
     brands: HashMap<String, String>,
+    networks: HashMap<String, String>,
+}
+
+fn invert(json: &str) -> HashMap<String, String> {
+    let table: BTreeMap<String, Vec<String>> =
+        serde_json::from_str(json).expect("brand tables are valid (checked by tests)");
+    table
+        .into_iter()
+        .flat_map(|(brand, keys)| keys.into_iter().map(move |k| (k, brand.clone())))
+        .collect()
 }
 
 impl Default for Naming {
     fn default() -> Self {
-        let table: BTreeMap<String, Vec<String>> =
-            serde_json::from_str(BRANDS).expect("brands.json is valid (checked by tests)");
-        let brands = table
-            .into_iter()
-            .flat_map(|(brand, domains)| domains.into_iter().map(move |d| (d, brand.clone())))
-            .collect();
-        Self { brands }
+        Self {
+            brands: invert(BRANDS),
+            networks: invert(NETWORKS),
+        }
+    }
+}
+
+fn is_local(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            v4.is_private()
+                || v4.is_loopback()
+                || v4.is_link_local()
+                || v4.is_multicast()
+                || v4.is_broadcast()
+                || v4.is_unspecified()
+        }
+        IpAddr::V6(v6) => {
+            let head = v6.segments()[0];
+            v6.is_loopback()
+                || v6.is_multicast()
+                || v6.is_unspecified()
+                || head & 0xffc0 == 0xfe80
+                || head & 0xfe00 == 0xfc00
+        }
     }
 }
 
@@ -48,6 +84,17 @@ impl Naming {
             domain,
             service,
         }
+    }
+
+    /// The service of an address with no hostname: "Local network" for LAN-side addresses, else
+    /// whoever runs its network (`org` is the AS organization), through the network table.
+    #[must_use]
+    pub fn bare_ip(&self, ip: IpAddr, org: Option<&str>) -> Option<String> {
+        if is_local(ip) {
+            return Some(LOCAL_NETWORK.to_owned());
+        }
+        let name = org_name(org?);
+        Some(self.networks.get(&name).cloned().unwrap_or(name))
     }
 }
 
@@ -96,6 +143,80 @@ mod tests {
     }
 
     #[test]
+    fn lan_side_addresses_are_the_local_network() {
+        let naming = Naming::default();
+        for ip in [
+            "192.168.1.89",
+            "10.20.0.1",
+            "172.16.0.5",
+            "127.0.0.1",
+            "169.254.3.4",
+            "224.0.0.251",
+            "255.255.255.255",
+            "fe80::eea:14ff:fe19:a229",
+            "fd12:3456::1",
+            "ff02::fb",
+            "::1",
+        ] {
+            assert_eq!(
+                naming.bare_ip(ip.parse().unwrap(), None).as_deref(),
+                Some(LOCAL_NETWORK),
+                "{ip}"
+            );
+        }
+    }
+
+    #[test]
+    fn bare_ips_are_named_by_network_through_the_table() {
+        let naming = Naming::default();
+        let ip: IpAddr = "203.0.113.7".parse().unwrap();
+        assert_eq!(naming.bare_ip(ip, None), None);
+        assert_eq!(
+            naming.bare_ip(ip, Some("Amazon.com, Inc.")).as_deref(),
+            Some("Amazon")
+        );
+        assert_eq!(
+            naming.bare_ip(ip, Some("Facebook, Inc.")).as_deref(),
+            Some("Meta")
+        );
+        assert_eq!(
+            naming.bare_ip(ip, Some("Hetzner Online GmbH")).as_deref(),
+            Some("Hetzner")
+        );
+        assert_eq!(
+            naming.bare_ip(ip, Some("Telenet BV")).as_deref(),
+            Some("Telenet")
+        );
+        assert_eq!(
+            naming
+                .bare_ip("100.64.0.1".parse().unwrap(), Some("Telenet BV"))
+                .as_deref(),
+            Some("Telenet"),
+            "carrier-grade NAT is the ISP, not the LAN"
+        );
+    }
+
+    #[test]
+    fn network_table_is_well_formed() {
+        let brands: BTreeMap<String, Vec<String>> = serde_json::from_str(BRANDS).unwrap();
+        let table: BTreeMap<String, Vec<String>> = serde_json::from_str(NETWORKS).unwrap();
+        let mut seen = HashSet::new();
+        for (brand, names) in &table {
+            assert!(brands.contains_key(brand), "{brand} is not in brands.json");
+            assert!(!names.is_empty(), "{brand} has no networks");
+            for n in names {
+                assert!(seen.insert(n.as_str()), "{n} is listed twice");
+                assert_eq!(
+                    &org_name(n),
+                    n,
+                    "{n} ({brand}) must be a cleaned network name"
+                );
+                assert_ne!(n, brand, "{n} needs no alias");
+            }
+        }
+    }
+
+    #[test]
     fn brand_table_is_well_formed() {
         let table: BTreeMap<String, Vec<String>> = serde_json::from_str(BRANDS).unwrap();
         let mut seen = HashSet::new();
@@ -111,6 +232,6 @@ mod tests {
                 );
             }
         }
-        assert!(seen.len() >= 200, "only {} domains", seen.len());
+        assert!(seen.len() >= 800, "only {} domains", seen.len());
     }
 }
