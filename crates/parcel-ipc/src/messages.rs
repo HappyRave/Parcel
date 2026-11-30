@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Bumped on any breaking change to the messages below.
-pub const PROTOCOL: u32 = 7;
+pub const PROTOCOL: u32 = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -46,6 +46,9 @@ pub struct Capture {
 pub enum Request {
     /// History totals per app and host between two times (ms since the epoch).
     Usage { from: u64, to: u64 },
+    /// Per-app totals for each local calendar day from `from` to `to` (days since 1970-01-01,
+    /// both included).
+    Daily { from: i64, to: i64 },
     /// The data the settings sheet shows.
     Status,
     /// Starts a DB-IP check now; answered at once with the status (`geo_checking` set).
@@ -61,10 +64,23 @@ pub enum Reply {
     Usage {
         apps: Vec<AppRate>,
     },
+    /// Days with traffic only, oldest first.
+    Daily {
+        days: Vec<DayUsage>,
+    },
     Status(Status),
     Error {
         message: String,
     },
+}
+
+/// One local calendar day's traffic per app.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayUsage {
+    /// Days since 1970-01-01 in the local calendar.
+    pub day: i64,
+    /// Totals without hosts.
+    pub apps: Vec<AppRate>,
 }
 
 /// The service's data: location files and history.

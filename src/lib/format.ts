@@ -27,6 +27,39 @@ export function count(n: number): string {
   return Math.round(n).toLocaleString("en-US");
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A local day (days since 1970-01-01) as `[day of month, month index, year]`. */
+function civil(day: number): [number, number, number] {
+  const d = new Date(day * 86_400_000);
+  return [d.getUTCDate(), d.getUTCMonth(), d.getUTCFullYear()];
+}
+
+/** A local day: `24 Nov`, or `24 Nov 2025` with the year. */
+export function dayLabel(day: number, year = false): string {
+  const [d, m, y] = civil(day);
+  return year ? `${d} ${MONTHS[m]} ${y}` : `${d} ${MONTHS[m]}`;
+}
+
+/** A local day's month: `Nov 2026`. */
+export function monthLabel(day: number): string {
+  const [, m, y] = civil(day);
+  return `${MONTHS[m]} ${y}`;
+}
+
+/** Local days `from` to `to`: `18 Nov`, `12 – 18 Nov`, `28 Oct – 3 Nov`, `28 Dec 2025 – 3 Jan 2026`. */
+export function daySpan(from: number, to: number): string {
+  const [d0, m0, y0] = civil(from);
+  const [, m1, y1] = civil(to);
+  if (from === to) {
+    return dayLabel(from);
+  }
+  if (y0 !== y1) {
+    return `${dayLabel(from, true)} – ${dayLabel(to, true)}`;
+  }
+  return m0 === m1 ? `${d0} – ${dayLabel(to)}` : `${dayLabel(from)} – ${dayLabel(to)}`;
+}
+
 /** Local wall-clock time of `ms`: `14:32:08`. */
 export function clock(ms: number): string {
   return new Date(ms).toLocaleTimeString("en-GB", { hour12: false });

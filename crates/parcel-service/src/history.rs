@@ -50,6 +50,17 @@ pub fn handler(
                 },
                 |apps| Reply::Usage { apps },
             ),
+        Request::Daily { from, to } => store
+            .lock()
+            .expect("history store lock")
+            .daily(from, to)
+            .map_or_else(
+                |e| {
+                    tracing::error!("daily history query failed: {e}");
+                    error(e)
+                },
+                |days| Reply::Daily { days },
+            ),
         Request::Status => status(),
         Request::UpdateGeo => {
             if wake_geo.send(()).is_err() {

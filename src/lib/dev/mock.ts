@@ -1,6 +1,15 @@
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import type { AppRate, Commands, HostRow, LiveView, ServiceState, Settings, Status } from "$lib/api";
+import type {
+  AppRate,
+  Commands,
+  HistoryView,
+  HostRow,
+  LiveView,
+  ServiceState,
+  Settings,
+  Status,
+} from "$lib/api";
 
 const WINDOW = 300;
 
@@ -155,7 +164,16 @@ export function installMock() {
 
   const commands: { [K in keyof Commands]: Commands[K] } = {
     service_state: () => state,
-    usage: ({ from, to }) => traffic(((to - from) / 1000) * 1_000_000, ((to - from) / 1000) * 40_000),
+    history: ({ days }) => historyView(days),
+    usage: ({ from, to }) => {
+      let down = 0;
+      let up = 0;
+      for (let d = from; d <= to; d++) {
+        down += dayDown(d);
+        up += dayUp(d);
+      }
+      return traffic(down, up);
+    },
     select_app: ({ path }) => {
       selected = path;
       void emit("live", view());
@@ -198,6 +216,57 @@ export function installMock() {
     series.push(next());
     void emit("live", view());
   }, 1000);
+}
+
+/** Fake history starts this many days ago. */
+const RECORDED = 500;
+const localToday = () => Math.floor((Date.now() / 1000 - new Date().getTimezoneOffset() * 60) / 86_400);
+const noise = (day: number, salt: number) => (Math.sin(day * 12.9898 + salt * 78.233) * 43758.5453) % 1;
+const recorded = (day: number) => day > localToday() - RECORDED && day <= localToday();
+/** A day's bytes: busier on weekends (1970-01-01 was a Thursday). */
+const dayDown = (day: number) => {
+  const weekend = [2, 3].includes(day % 7);
+  return recorded(day) ? (weekend ? 30e9 : 14e9) * (0.6 + 0.4 * Math.abs(noise(day, 1))) : 0;
+};
+const dayUp = (day: number) => (recorded(day) ? 1.5e9 * (0.4 + 0.6 * Math.abs(noise(day, 2))) : 0);
+
+/** The History bars as the Rust side builds them: top 4 apps, then "other". */
+function historyView(days: number | null): HistoryView {
+  const today = localToday();
+  const from = days === null ? today - RECORDED + 1 : today - days + 1;
+  const step = today - from + 1 > 90 ? 7 : 1;
+  const first = step === 7 ? from - ((((from + 3) % 7) + 7) % 7) : from;
+  const n = Math.floor((today - first) / step) + 1;
+  const bars = Array.from({ length: n }, (_, i) => first + i * step);
+  const sum = (pick: (d: number) => number, i: number) => {
+    let s = 0;
+    for (let d = Math.max(bars[i], from); d < bars[i] + step && d <= today; d++) {
+      s += pick(d);
+    }
+    return s;
+  };
+  const down = bars.map((_, i) => sum(dayDown, i));
+  const up = bars.map((_, i) => sum(dayUp, i));
+  const band = (name: string, color: number | null, dShare: number, uShare: number) => ({
+    name,
+    color,
+    down: down.map((v) => v * dShare),
+    up: up.map((v) => v * uShare),
+  });
+  return {
+    step,
+    from,
+    bars,
+    today,
+    downMax: Math.max(...down),
+    upMax: Math.max(...up),
+    down,
+    up,
+    bands: [
+      ...APPS.slice(0, 4).map((a) => band(a.name, a.color, a.down, a.up)),
+      band("other", null, 0.05, 0.15),
+    ],
+  };
 }
 
 /** History totals: the mock apps sharing `down` / `up` bytes. */

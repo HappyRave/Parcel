@@ -61,7 +61,7 @@
       <p class="todo">Waiting for the service…</p>
     {/if}
   {:else if tab === "History"}
-    <div class="padded"><History /></div>
+    <History />
   {:else}
     <p class="todo">{tab} isn't built yet.</p>
   {/if}
@@ -90,12 +90,6 @@
     min-height: 0;
     display: grid;
     grid-template-columns: 340px 1fr;
-  }
-  .padded {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: 16px;
   }
   .todo {
     flex: 1;

@@ -111,7 +111,7 @@ pub fn color_of(path: &str) -> Option<u8> {
 
 /// Indices of the apps that get their own band, busiest both ways first, so a big uploader
 /// gets one too. Unknown app never does.
-fn banded(apps: &[AppRow]) -> Vec<usize> {
+pub(crate) fn banded(apps: &[AppRow]) -> Vec<usize> {
     let mut top: Vec<usize> = (0..apps.len())
         .filter(|&k| !apps[k].path.is_empty())
         .collect();
@@ -127,7 +127,7 @@ fn banded(apps: &[AppRow]) -> Vec<usize> {
 
 /// K2 (decided 2026-11-30): a banded app whose colour a busier banded app already has takes the
 /// next free palette colour, while both are shown.
-fn spread_colors(apps: &mut [AppRow], top: &[usize]) {
+pub(crate) fn spread_colors(apps: &mut [AppRow], top: &[usize]) {
     let mut used = [false; PALETTE as usize];
     for &k in top {
         let Some(c) = apps[k].color else {

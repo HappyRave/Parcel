@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use parcel_ipc::messages::{AppRate, HostRate, Tick};
+use parcel_ipc::messages::{AppRate, DayUsage, HostRate, Tick};
 use rusqlite::{Connection, OpenFlags, params};
 
 /// Minute rows are kept this long, hour rows `HOUR_KEEP`; day rows forever.
@@ -263,6 +263,46 @@ impl Store {
         });
         Ok(apps)
     }
+
+    /// Per-app totals (no hosts) for each local day from `from` to `to` (day keys, both
+    /// included), days with traffic only, oldest first.
+    ///
+    /// # Errors
+    /// On any SQLite failure.
+    pub fn daily(&self, from: i64, to: i64) -> rusqlite::Result<Vec<DayUsage>> {
+        let mut stmt = self.db.prepare_cached(
+            "SELECT t.t, a.path, a.name, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
+             FROM day t JOIN apps a ON a.id = t.app
+             WHERE t.t BETWEEN ?1 AND ?2
+             GROUP BY t.t, t.app
+             ORDER BY t.t",
+        )?;
+        let rows = stmt.query_map([from, to], |r| {
+            let n = |i| r.get::<_, i64>(i).map(i64::unsigned_abs);
+            let app = AppRate {
+                path: r.get(1)?,
+                name: r.get(2)?,
+                down: n(3)?,
+                up: n(4)?,
+                packets_down: n(5)?,
+                packets_up: n(6)?,
+                hosts: Vec::new(),
+            };
+            Ok((r.get::<_, i64>(0)?, app))
+        })?;
+        let mut days: Vec<DayUsage> = Vec::new();
+        for row in rows {
+            let (day, app) = row?;
+            match days.last_mut() {
+                Some(d) if d.day == day => d.apps.push(app),
+                _ => days.push(DayUsage {
+                    day,
+                    apps: vec![app],
+                }),
+            }
+        }
+        Ok(days)
+    }
 }
 
 /// Folds per-second ticks into the current minute and writes each minute when it ends.
@@ -495,6 +535,48 @@ mod tests {
         let much_later = T0 + 40 * DAY_MS;
         s.prune(much_later).unwrap();
         assert_eq!(s.usage(0, much_later, much_later, 0).unwrap()[0].down, 100);
+    }
+
+    #[test]
+    fn daily_totals_each_app_per_local_day_in_range() {
+        let mut s = Store::open_in_memory().unwrap();
+        let today = day_key(T0, 0);
+        s.add(
+            T0,
+            0,
+            &[app("a", vec![host("x.com", 100, 10), host("y.com", 5, 0)])],
+        )
+        .unwrap();
+        s.add(T0 + MINUTE_MS, 0, &[app("b", vec![host("x.com", 7, 1)])])
+            .unwrap();
+        s.add(T0 + DAY_MS, 0, &[app("a", vec![host("x.com", 3, 0)])])
+            .unwrap();
+        s.add(T0 + 5 * DAY_MS, 0, &[app("a", vec![host("x.com", 9, 0)])])
+            .unwrap();
+        let days = s.daily(today, today + 1).unwrap();
+        let got: Vec<(i64, Vec<_>)> = days
+            .iter()
+            .map(|d| {
+                let mut apps: Vec<_> = d
+                    .apps
+                    .iter()
+                    .map(|a| (a.name.clone(), a.down, a.up))
+                    .collect();
+                apps.sort();
+                (d.day, apps)
+            })
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (today, vec![("A".into(), 105, 10), ("B".into(), 7, 1)]),
+                (today + 1, vec![("A".into(), 3, 0)]),
+            ]
+        );
+        assert!(
+            days.iter()
+                .all(|d| d.apps.iter().all(|a| a.hosts.is_empty()))
+        );
     }
 
     #[test]

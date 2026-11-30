@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { bytes, count, parts, rate } from "./format";
+import { bytes, count, dayLabel, daySpan, monthLabel, parts, rate } from "./format";
+
+// Local days since 1970-01-01.
+const NOV_30_2026 = 20_787;
+
+describe("days", () => {
+  it("names a local day without the time zone shifting it", () => {
+    expect(dayLabel(NOV_30_2026)).toBe("30 Nov");
+    expect(dayLabel(NOV_30_2026, true)).toBe("30 Nov 2026");
+    expect(monthLabel(NOV_30_2026)).toBe("Nov 2026");
+  });
+
+  it("writes a span as short as it can", () => {
+    expect(daySpan(NOV_30_2026, NOV_30_2026)).toBe("30 Nov");
+    expect(daySpan(NOV_30_2026 - 6, NOV_30_2026 - 1)).toBe("24 – 29 Nov");
+    expect(daySpan(NOV_30_2026 - 33, NOV_30_2026 - 27)).toBe("28 Oct – 3 Nov");
+    expect(daySpan(NOV_30_2026 - 337, NOV_30_2026)).toBe("28 Dec 2025 – 30 Nov 2026");
+  });
+});
 
 describe("parts", () => {
   it("splits the number from its unit for KPIs", () => {

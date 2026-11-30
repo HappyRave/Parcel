@@ -8,9 +8,11 @@ use parcel_ipc::pipe::{Connection, PIPE_NAME, Requester};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::history::HistoryView;
 use crate::live::{Live, local_midnight};
 use crate::settings::Settings;
 
+mod history;
 mod live;
 mod settings;
 
@@ -48,9 +50,27 @@ fn requester(link: &Link) -> Result<Requester, String> {
         .ok_or_else(|| "the service isn't connected".to_owned())
 }
 
-/// History totals per app and host between two times (ms since the epoch), busiest first.
+/// The History tab's bars over the last `days` local days, or every recorded day when `None`.
 #[tauri::command]
-async fn usage(link: State<'_, Link>, from: u64, to: u64) -> Result<Vec<AppRate>, String> {
+async fn history(link: State<'_, Link>, days: Option<i64>) -> Result<HistoryView, String> {
+    let today = history::day_of(now_millis(), local_offset());
+    let from = days.map(|d| today - d + 1);
+    let request = Request::Daily {
+        from: from.unwrap_or(i64::MIN),
+        to: today,
+    };
+    match requester(&link)?.request(request).await {
+        Ok(Reply::Daily { days }) => Ok(history::view(&days, from, today)),
+        Ok(Reply::Error { message }) => Err(message),
+        Ok(other) => Err(format!("unexpected reply {other:?}")),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// History totals per app and host over local days `from` to `to` (both included), busiest first.
+#[tauri::command]
+async fn usage(link: State<'_, Link>, from: i64, to: i64) -> Result<Vec<AppRate>, String> {
+    let (from, to) = history::day_span(from, to, local_offset());
     match requester(&link)?.request(Request::Usage { from, to }).await {
         Ok(Reply::Usage { apps }) => Ok(apps),
         Ok(Reply::Error { message }) => Err(message),
@@ -271,6 +291,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             service_state,
+            history,
             usage,
             select_app,
             status,

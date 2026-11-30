@@ -76,6 +76,22 @@ export interface Band {
   up: number[];
 }
 
+/** The History tab's bars (R4 Y1), built by the Rust side. */
+export interface HistoryView {
+  /** Days per bar: 1, or 7 for Monday-to-Sunday weeks. */
+  step: number;
+  /** First local day (days since 1970-01-01) counted; a week's bar can start before it. */
+  from: number;
+  /** Local day each bar starts on; the last bar holds today. */
+  bars: number[];
+  today: number;
+  downMax: number;
+  upMax: number;
+  down: number[];
+  up: number[];
+  bands: Band[];
+}
+
 export interface AppRow {
   path: string;
   name: string;
@@ -135,6 +151,7 @@ export interface Settings {
 
 export interface Commands {
   service_state: () => ServiceState;
+  history: (args: { days: number | null }) => HistoryView;
   usage: (args: { from: number; to: number }) => AppRate[];
   select_app: (args: { path: string | null }) => void;
   status: () => Status;
@@ -151,7 +168,10 @@ export const ink = (color: number | null) => (color === null ? "#fff" : `var(--c
 
 export const serviceState = () => invoke<ServiceState>("service_state");
 
-/** History totals per app and host between two times (ms since the epoch), busiest first. */
+/** The History bars over the last `days` local days; null for every recorded day. */
+export const history = (days: number | null) => invoke<HistoryView>("history", { days });
+
+/** History totals per app and host over local days `from` to `to` (both included), busiest first. */
 export const usage = (from: number, to: number) => invoke<AppRate[]>("usage", { from, to });
 
 /** Picks the app whose hosts the Live tab lists; null follows the busiest. */

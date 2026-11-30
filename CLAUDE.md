@@ -14,9 +14,19 @@ engine, which sends per-second ticks by app and remote host over the pipe and re
 SQLite. The app's Live tab is the R3 home mock: custom title bar (tabs, npcap / etw / service
 pills, own window buttons), KPI row, the mirrored by-app graph over 5 minutes (H3 scales, by app
 | 2 colours, hover tooltip), apps over 5 minutes and the picked app's hosts (letter tiles,
-stamps, network, packets, 60 s sparkline). The S1 settings sheet works. History is still plain
-tables. Not built: graph ranges 1h / 24h / 30d, favicons and app icons, History Y1, Map, Flow,
-tray flyout, first run, the installer. Update this file as pieces land.
+stamps, network, packets, 60 s sparkline). The S1 settings sheet and History Y1 work. Not
+built: graph ranges 1h / 24h / 30d, favicons and app icons, Map, Flow, tray flyout, first run,
+the installer. Update this file as pieces land.
+
+History (Y1, built 2026-11-30): `Request::Daily { from, to }` (local day keys) → `Store::daily`,
+per-app totals per day from the `day` table. `src-tauri/src/history.rs` builds the `HistoryView`
+(command `history { days }`, `None` = all): a bar per day, or per Monday-to-Sunday week once the
+range passes 90 days (decided 2026-11-30, the owner picked "Weekly over 90 days"); the range's top
+4 apps get bands with Live's colours (hash + K2), the rest is "other". `HistoryGraph.svelte` draws
+them mirrored like Live (H3 scales, by app | 2 colours, per-bar tooltip like Live's, the owner's
+"Yes, like Live"), with the ranges 30 days / 12 months / all at its top right. Drag selects bars
+(snapped to them; a grip drags an edge; a click picks one bar, clicking it again clears); the
+tables below follow through `usage { from, to }`, now in local days.
 
 Settings (S1, built 2026-11-30 with the owner's OK on Claude's picks): the title bar's gear opens
 `lib/chrome/Settings.svelte` over the app (✕, Esc or a click outside closes it). Theme, graph
@@ -141,16 +151,16 @@ crates/parcel-service   binary; main.rs parses console / install / uninstall / r
                         every Request: usage, status, DB-IP check, clear).
                         build.rs makes wpcap.lib from lib/wpcap.def with lib.exe (needs the VS C++
                         build tools) and delay-loads wpcap.dll
-src-tauri               keeps one pipe Connection, live.rs builds the Live view, settings.rs
-                        the saved settings; emits `live`, `service`, `settings`; commands
-                        `service_state`, `usage`, `select_app`, `status`, `update_geo`,
+src-tauri               keeps one pipe Connection, live.rs builds the Live view, history.rs the
+                        History bars, settings.rs the saved settings; emits `live`, `service`,
+                        `settings`; commands `service_state`, `history`, `usage`, `select_app`, `status`, `update_geo`,
                         `clear_history`, `get_settings`, `set_settings`;
                         window decorations off (custom title bar)
 src/                    lib/api.ts wraps invoke/listen; lib/dev/mock.ts (fake backend);
                         lib/settings.svelte.ts (settings state, theme + palette on <html>);
                         routes/+page.svelte; lib/chrome/ TitleBar, Settings; lib/live/ Kpis,
                         LiveGraph, AppList, HostTable, Tile (Live tab), Apps.svelte (History's
-                        tables); lib/history/History.svelte (ranges + totals)
+                        tables); lib/history/ History (bars + tables), HistoryGraph
 spikes/                 throwaway research code, not in the workspace
 ```
 
