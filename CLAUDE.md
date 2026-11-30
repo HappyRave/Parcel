@@ -208,7 +208,8 @@ crates/parcel-service   binary; main.rs parses console / install / uninstall / r
                         check), counted.rs (download progress), history.rs (answers every
                         Request: usage, status, DB-IP check, clear, icon, Npcap fetch).
                         build.rs makes wpcap.lib from lib/wpcap.def with lib.exe (needs the VS C++
-                        build tools) and delay-loads wpcap.dll
+                        build tools), delay-loads wpcap.dll, and pins WaitOnAddress /
+                        WakeByAddress* to synchronization.lib ahead of pcap's windows-sys 0.36
 src-tauri               keeps one pipe Connection, live.rs builds the Live view, history.rs the
                         History bars, settings.rs the saved settings, icons.rs exe icons and the
                         `icon` URI scheme (in lib.rs), setup.rs the first-run wizard, elevate.rs
