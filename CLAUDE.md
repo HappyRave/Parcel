@@ -213,20 +213,26 @@ crates/parcel-service   binary; main.rs parses console / install / uninstall / r
 src-tauri               keeps one pipe Connection, live.rs builds the Live view, history.rs the
                         History bars, settings.rs the saved settings, icons.rs exe icons and the
                         `icon` URI scheme (in lib.rs), setup.rs the first-run wizard, elevate.rs
-                        UAC launches, updater.rs GitHub Releases update checks/installs; emits
-                        `live`, `service`, `settings`, `update-progress`; commands `service_state`,
-                        `history`, `usage`, `select_app`, `set_range`, `status`, `update_geo`,
-                        `clear_history`, `get_settings`, `set_settings`, `setup_view`,
-                        `finish_setup`, `install_service`, `install_npcap`, `update_check`,
-                        `update_install`; windows/hooks.nsh registers/stops/removes the `Parcel`
-                        service in the perMachine NSIS installer; window decorations off
+                        UAC launches, app_stats.rs Parcel's CPU & RAM monitor (app, WebView2,
+                        parcel-service via NtQuerySystemInformation), updater.rs GitHub Releases
+                        update checks/installs; emits `live`, `service`, `settings`,
+                        `update-progress`; commands `service_state`, `history`, `usage`,
+                        `select_app`, `set_range`, `map_view`, `flow_view`, `home_presets`,
+                        `tray_view`, `open_main`, `resize_tray`, `hide_tray`, `status`,
+                        `update_geo`, `clear_history`, `get_settings`, `set_settings`,
+                        `setup_view`, `finish_setup`, `install_service`, `install_npcap`,
+                        `update_check`, `update_install`, `app_stats`; windows/hooks.nsh
+                        registers/stops/removes the `Parcel` service in the perMachine NSIS
+                        installer; window decorations off
 src/                    lib/api.ts wraps invoke/listen; lib/dev/mock.ts (fake backend);
                         lib/settings.svelte.ts (settings state, theme + palette on <html>);
                         lib/updates.svelte.ts (startup + manual update check state);
+                        lib/appStats.svelte.ts (2 s app_stats poll + CPU trace helpers);
                         lib/setup/ Setup, Rail (first-run wizard);
-                        routes/+page.svelte; lib/chrome/ TitleBar, Settings, UpdateDialog; lib/live/ Kpis,
-                        LiveGraph, AppList, HostTable, Tile (Live tab), Apps.svelte (History's
-                        tables); lib/history/ History (bars + tables), HistoryGraph
+                        routes/+page.svelte; lib/chrome/ TitleBar, Settings, UpdateDialog,
+                        AppStatsBar; lib/live/ Kpis, LiveGraph, AppList, HostTable, Tile (Live
+                        tab), Apps.svelte (History's tables); lib/history/ History (bars +
+                        tables), HistoryGraph
 spikes/                 throwaway research code, not in the workspace
 ```
 

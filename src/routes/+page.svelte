@@ -11,6 +11,7 @@
     type LiveView,
     type ServiceState,
   } from "$lib/api";
+  import AppStatsBar from "$lib/chrome/AppStatsBar.svelte";
   import Settings from "$lib/chrome/Settings.svelte";
   import Setup from "$lib/setup/Setup.svelte";
   import TitleBar from "$lib/chrome/TitleBar.svelte";
@@ -136,6 +137,7 @@
 
   <footer>
     <button class="credit" onclick={() => openDbIp()}>IP Geolocation by DB-IP</button>
+    <AppStatsBar />
   </footer>
 </div>
 
@@ -182,9 +184,16 @@
   }
   footer {
     flex: none;
-    text-align: right;
-    padding: 2px 12px 3px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    height: 24px;
+    padding: 0 12px;
+    background: var(--title);
     border-top: 1px solid var(--line);
+    white-space: nowrap;
+    overflow: hidden;
   }
   .credit {
     font: 10px var(--ui);

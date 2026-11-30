@@ -11,6 +11,7 @@ use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::app_stats::{AppStats, ProcessMonitor};
 use crate::flow::{FlowDir, FlowGroup, FlowPick, FlowView};
 use crate::history::HistoryView;
 use crate::home::HomeLocation;
@@ -19,6 +20,7 @@ use crate::map::MapView;
 use crate::settings::Settings;
 use crate::setup::Setup;
 
+mod app_stats;
 mod elevate;
 mod flow;
 mod history;
@@ -550,6 +552,14 @@ async fn keep_linked(app: AppHandle) {
     }
 }
 
+struct Monitor(Mutex<ProcessMonitor>);
+
+/// Parcel's own CPU and memory across the app, WebView2, and `parcel-service`.
+#[tauri::command]
+async fn app_stats(monitor: State<'_, Monitor>) -> Result<AppStats, String> {
+    monitor.0.lock().expect("monitor lock").sample()
+}
+
 /// Starts the Parcel app.
 ///
 /// # Panics
@@ -567,6 +577,7 @@ pub fn run() {
         })
         .manage(IconCache::default())
         .manage(updater::PendingUpdate::default())
+        .manage(Monitor(Mutex::new(ProcessMonitor::new(std::process::id()))))
         .manage(Link {
             state: Mutex::new(ServiceState::Connecting),
             requester: Mutex::new(None),
@@ -622,7 +633,8 @@ pub fn run() {
             setup::install_service,
             setup::install_npcap,
             updater::update_check,
-            updater::update_install
+            updater::update_install,
+            app_stats
         ])
         .run(tauri::generate_context!())
         .expect("error while running Parcel");

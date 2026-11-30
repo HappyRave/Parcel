@@ -171,6 +171,7 @@ export function installMock() {
   };
   let range: Range = "5m";
   let long = series;
+  let statsTick = 0;
 
   const view = (): LiveView => {
     const [step, slots] = BINS[range];
@@ -301,6 +302,16 @@ export function installMock() {
           }
         }, 300);
       }),
+    app_stats: () => {
+      statsTick += 1;
+      const spike = statsTick % 25 > 18 ? 55 + ((statsTick * 37) % 40) : 0;
+      return {
+        cpu: Math.min(100, 1 + ((statsTick * 7) % 4) + spike),
+        appBytes: 42e6,
+        viewBytes: 168e6 + spike * 2e6,
+        serviceBytes: state.state === "connected" ? 26e6 : 0,
+      };
+    },
   };
   mockIPC(
     (cmd, args) => {

@@ -387,6 +387,14 @@ export interface UpdateProgress {
   total: number | null;
 }
 
+export interface AppStats {
+  /** Share of the whole machine, 0–100. */
+  cpu: number;
+  appBytes: number;
+  viewBytes: number;
+  serviceBytes: number;
+}
+
 export interface Commands {
   service_state: () => ServiceState;
   history: (args: { days: number | null }) => HistoryView;
@@ -411,6 +419,7 @@ export interface Commands {
   install_npcap: () => void;
   update_check: (args: { manual: boolean }) => UpdateInfo | null;
   update_install: () => void;
+  app_stats: () => AppStats;
 }
 
 /** The CSS colour for a palette index. */
@@ -504,6 +513,8 @@ export const updateCheck = (manual: boolean) => invoke<UpdateInfo | null>("updat
 
 /** Downloads and runs the NSIS installer, restarting Parcel on success. */
 export const updateInstall = () => invoke<void>("update_install");
+
+export const appStats = () => invoke<AppStats>("app_stats");
 
 export const onUpdateProgress = (cb: (progress: UpdateProgress) => void): Promise<UnlistenFn> =>
   listen<UpdateProgress>("update-progress", (e) => cb(e.payload));
