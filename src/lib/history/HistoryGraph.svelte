@@ -6,6 +6,7 @@
 <script lang="ts">
   import { paint, type HistoryView } from "$lib/api";
   import { bytes, dayLabel, daySpan, monthLabel } from "$lib/format";
+  import { fraction } from "$lib/live/curve";
   import { change, settings } from "$lib/settings.svelte";
 
   let {
@@ -34,6 +35,7 @@
   const GRAB = 6;
 
   const mode = $derived(settings.graph);
+  const log = $derived(settings.scale === "log");
   let width = $state(0);
   let hover = $state<number | null>(null);
   /** Bar indices while dragging: the fixed end and the moving one. */
@@ -42,8 +44,8 @@
   const n = $derived(view.bars.length);
   const bw = $derived(n > 0 ? width / n : 0);
   const gap = $derived(bw > 6 ? 2 : bw > 3 ? 1 : 0);
-  const yDown = (v: number) => (v / Math.max(view.downMax, 1)) * D_EXT;
-  const yUp = (v: number) => (v / Math.max(view.upMax, 1)) * U_EXT;
+  const yDown = (v: number) => fraction(v, view.downMax, log) * D_EXT;
+  const yUp = (v: number) => fraction(v, view.upMax, log) * U_EXT;
 
   const last = (i: number) => Math.min(view.bars[i] + view.step - 1, view.today);
   const barOf = (day: number) => Math.max(0, Math.min(n - 1, Math.floor((day - view.bars[0]) / view.step)));
@@ -62,19 +64,24 @@
         out.push({ x, y: MID, h: yUp(view.up[i]), fill: "var(--out)", op: 0.6 });
         continue;
       }
-      let d = 0;
-      let u = 0;
+      // The bar's total is scaled (log or not), then split by each app's share.
+      const dTot = view.bands.reduce((s, b) => s + b.down[i], 0);
+      const uTot = view.bands.reduce((s, b) => s + b.up[i], 0);
+      const dH = yDown(dTot);
+      const uH = yUp(uTot);
+      let d0 = 0;
+      let u0 = 0;
       for (const b of view.bands) {
-        const hd = yDown(b.down[i]);
-        const hu = yUp(b.up[i]);
+        const hd = dTot > 0 ? (b.down[i] / dTot) * dH : 0;
+        const hu = uTot > 0 ? (b.up[i] / uTot) * uH : 0;
         if (hd > 0) {
-          out.push({ x, y: MID - d - hd, h: hd, fill: paint(b.color), op: 0.85 });
+          out.push({ x, y: MID - d0 - hd, h: hd, fill: paint(b.color), op: 0.85 });
         }
         if (hu > 0) {
-          out.push({ x, y: MID + u, h: hu, fill: paint(b.color), op: 0.42 });
+          out.push({ x, y: MID + u0, h: hu, fill: paint(b.color), op: 0.42 });
         }
-        d += hd;
-        u += hu;
+        d0 += hd;
+        u0 += hu;
       }
     }
     return out;
@@ -153,6 +160,9 @@
     <button class:on={mode === "apps"} onclick={() => change({ graph: "apps" })}>by app</button>
     <button class:on={mode === "two"} onclick={() => change({ graph: "two" })}>2 colours</button>
     <span class="gap"></span>
+    <button class:on={!log} onclick={() => change({ scale: "linear" })}>lin</button>
+    <button class:on={log} onclick={() => change({ scale: "log" })}>log</button>
+    <span class="gap"></span>
     {#each ranges as r, k (r)}
       <button class:on={k === range} onclick={() => (range = k)}>{r}</button>
     {/each}
@@ -179,7 +189,7 @@
         <rect x={r.x} y={r.y} width={Math.max(bw - gap, 0.5)} height={r.h} fill={r.fill} fill-opacity={r.op} />
       {/each}
       <line x1="0" x2={width} y1={MID} y2={MID} class="axis" />
-      <text x="6" y={MID - D_EXT + 10} class="lbl">▲ {bytes(view.downMax)}</text>
+      <text x="6" y={MID - D_EXT + 10} class="lbl">▲ {bytes(view.downMax)}{log ? " · log" : ""}</text>
       <text x="6" y={MID + U_EXT - 2} class="lbl">▼ {bytes(view.upMax)}</text>
       {#each ticks as t (t.i)}
         <text

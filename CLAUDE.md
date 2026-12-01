@@ -435,5 +435,12 @@ Design rounds live on `design/lab/index.html` (`design-round` skill), never deci
     2-column Sankey + host inspector in `flow.rs` + `lib/flow/`), and Tray flyout (`M3b`
     peek-able `/tray` window, hide-to-tray `CloseRequested`, status badge icons + tooltip +
     context menu in `tray.rs`).
+- **R9 Live graph look (decided 2026-12-01):** the owner: "G2 Rounded stack", "with option to use G1
+  too (stacked or overlap)". G2: stacked bands, Gaussian blur, sampled every 2 s, drawn as a
+  B-spline (`lib/live/curve.ts`); G1 overlaps each app's own hill, blurred twice as wide, biggest
+  behind. Not answered, Claude's picks: the "Live smoothing" row stays as the blur strength
+  (3 s ≈ σ 2.5 s), the ▲/▼ labels show the smoothed peak, "Graph layers" sits on the settings
+  sheet only. Log on stacks (Live and History) log-scales the total, then splits it by app share,
+  so the bottom app doesn't swallow the height. The lin | log toggle sits on both graphs.
 - **Parcel's own traffic (decided 2026-11-23):** the owner: "Parcel's own favicon traffic is shown as
   Parcel's traffic". Parcel is listed like any other app.

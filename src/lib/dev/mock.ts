@@ -172,7 +172,7 @@ export function installMock() {
     ? { state: "offline", reason: "the service isn't running" }
     : { state: "connected", service: "mock service", capture: { npcap: true, etw: true } };
   let selected: string | null = null;
-  let settings: Settings = { theme: "system", graph: "apps", palette: "postal", home: null, skippedUpdate: null };
+  let settings: Settings = { theme: "system", graph: "apps", scale: "linear", layers: "stacked", smoothing: 3, palette: "postal", home: null, skippedUpdate: null };
   const status: Status = {
     geoMonth: "2026-11",
     geoChecking: false,

@@ -2,6 +2,7 @@
   import { paint, RANGES, setRange, type Graph, type Range } from "$lib/api";
   import { clock, dayLabel, rate } from "$lib/format";
   import { change, settings } from "$lib/settings.svelte";
+  import { basis, blur, bucket, fraction, stackScale } from "./curve";
 
   let { graph, range }: { graph: Graph; range: Range } = $props();
 
@@ -28,35 +29,70 @@
   let width = $state(0);
   let hover = $state<number | null>(null);
 
+  const log = $derived(settings.scale === "log");
+  const overlap = $derived(settings.layers === "overlap" && mode === "apps");
+
+  // R9 G2 (stacked) / G1 (overlap): blurred, sampled every 2 s, drawn as a B-spline. The
+  // smoothing setting is the blur width (3 s ≈ σ 2.5 s); overlap blurs twice as wide.
+  const sigma = $derived(((settings.smoothing * 2.5) / 3) * (overlap ? 2 : 1) * (1000 / graph.step));
+  const every = $derived(sigma >= 0.5 ? Math.max(1, Math.round(2000 / graph.step)) : 1);
+  const shape = (vals: number[]) => bucket(blur(vals, sigma >= 0.5 ? sigma : 0), every);
+
   const n = $derived(graph.down.length);
   const x = (i: number) => (n < 2 ? 0 : (i / (n - 1)) * width);
-  const yDown = (v: number) => MID - (v / Math.max(graph.downMax, 1)) * D_EXT;
-  const yUp = (v: number) => MID + (v / Math.max(graph.upMax, 1)) * U_EXT;
+  const m = $derived(Math.ceil(n / every));
+  const xs = $derived(Array.from({ length: m }, (_, i) => (m < 2 ? 0 : (i / (m - 1)) * width)));
+  const rxs = $derived([...xs].reverse());
 
-  /** One stacked band between `base` and `base + vals`, returning the new top. */
-  function band(vals: number[], base: number[], y: (v: number) => number) {
-    const top = vals.map((v, i) => base[i] + v);
-    const fwd = top.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
-    const back = base.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).reverse();
-    return { points: `${fwd.join(" ")} ${back.join(" ")}`, top };
+  const bandsDown = $derived(graph.bands.map((b) => shape(b.down)));
+  const bandsUp = $derived(graph.bands.map((b) => shape(b.up)));
+  const totals = (series: number[][]) => xs.map((_, i) => series.reduce((s, a) => s + a[i], 0));
+  const peak = (vals: number[]) => Math.max(0, ...vals);
+  /** The scale tops: the drawn (smoothed) peak, of the stack or of the tallest app on overlap. */
+  const downMax = $derived(overlap ? peak(bandsDown.flat()) : peak(totals(bandsDown)));
+  const upMax = $derived(overlap ? peak(bandsUp.flat()) : peak(totals(bandsUp)));
+
+  const yDown = (v: number, lg = log) => MID - fraction(v, downMax, lg) * D_EXT;
+  const yUp = (v: number, lg = log) => MID + fraction(v, upMax, lg) * U_EXT;
+
+  function stacked(series: number[][], max: number, y: (v: number, lg: boolean) => number) {
+    let base = xs.map(() => 0);
+    return stackScale(series, max, log).map((vals) => {
+      const top = vals.map((v, i) => base[i] + v);
+      const path = `${basis(xs, top.map((v) => y(v, false)))} ${basis(rxs, base.map((v) => y(v, false)).reverse(), true)} Z`;
+      base = top;
+      return path;
+    });
   }
 
-  const stacks = $derived.by(() => {
-    let down = new Array<number>(n).fill(0);
-    let up = new Array<number>(n).fill(0);
-    return graph.bands.map((b) => {
-      const d = band(b.down, down, yDown);
-      const u = band(b.up, up, yUp);
-      down = d.top;
-      up = u.top;
-      return { fill: paint(b.color), down: d.points, up: u.points };
-    });
+  /** Each app's own hill from the axis, biggest drawn first (behind). */
+  function hills(series: number[][], y: (v: number) => number) {
+    const close = ` L${width.toFixed(1)},${MID} L0,${MID} Z`;
+    return series.map((vals) => `${basis(xs, vals.map((v) => y(v)))}${close}`);
+  }
+  const behindFirst = (series: number[][]) =>
+    series.map((_, k) => k).sort((a, b) => series[b].reduce((s, v) => s + v, 0) - series[a].reduce((s, v) => s + v, 0));
+
+  const layers = $derived.by(() => {
+    const fill = (k: number) => paint(graph.bands[k].color);
+    if (overlap) {
+      const down = hills(bandsDown, yDown);
+      const up = hills(bandsUp, yUp);
+      return {
+        down: behindFirst(bandsDown).map((k) => ({ d: down[k], fill: fill(k) })),
+        up: behindFirst(bandsUp).map((k) => ({ d: up[k], fill: fill(k) })),
+      };
+    }
+    const down = stacked(bandsDown, downMax, yDown);
+    const up = stacked(bandsUp, upMax, yUp);
+    return {
+      down: down.map((d, k) => ({ d, fill: fill(k) })),
+      up: up.map((d, k) => ({ d, fill: fill(k) })),
+    };
   });
 
-  const line = (vals: number[], y: (v: number) => number) =>
-    vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  const twoDown = $derived(line(graph.down, yDown));
-  const twoUp = $derived(line(graph.up, yUp));
+  const twoDown = $derived(basis(xs, totals(bandsDown).map((v) => yDown(v))));
+  const twoUp = $derived(basis(xs, totals(bandsUp).map((v) => yUp(v))));
 
   function move(e: MouseEvent) {
     const r = (e.currentTarget as SVGElement).getBoundingClientRect();
@@ -81,6 +117,9 @@
     <button class:on={mode === "apps"} onclick={() => change({ graph: "apps" })}>by app</button>
     <button class:on={mode === "two"} onclick={() => change({ graph: "two" })}>2 colours</button>
     <span class="gap"></span>
+    <button class:on={!log} onclick={() => change({ scale: "linear" })}>lin</button>
+    <button class:on={log} onclick={() => change({ scale: "log" })}>log</button>
+    <span class="gap"></span>
     {#each Object.keys(RANGES) as Range[] as r (r)}
       <button class:on={range === r} onclick={() => setRange(r)}>{r}</button>
     {/each}
@@ -98,19 +137,21 @@
         <line x1="0" x2={width} y1={MID - f * D_EXT} y2={MID - f * D_EXT} class="grid" />
       {/each}
       {#if mode === "apps"}
-        {#each stacks as s, k (k)}
-          <polygon points={s.down} fill={s.fill} fill-opacity="0.8" />
-          <polygon points={s.up} fill={s.fill} fill-opacity="0.42" />
+        {#each layers.down as l, k (k)}
+          <path d={l.d} fill={l.fill} fill-opacity={overlap ? 0.72 : 0.85} />
+        {/each}
+        {#each layers.up as l, k (k)}
+          <path d={l.d} fill={l.fill} fill-opacity={overlap ? 0.4 : 0.45} />
         {/each}
       {:else}
-        <polygon points="0,{MID} {twoDown} {width},{MID}" class="fill-in" />
-        <polyline points={twoDown} class="stroke-in" />
-        <polygon points="0,{MID} {twoUp} {width},{MID}" class="fill-out" />
-        <polyline points={twoUp} class="stroke-out" />
+        <path d="{twoDown} L{width},{MID} L0,{MID} Z" class="fill-in" />
+        <path d={twoDown} class="stroke-in" />
+        <path d="{twoUp} L{width},{MID} L0,{MID} Z" class="fill-out" />
+        <path d={twoUp} class="stroke-out" />
       {/if}
       <line x1="0" x2={width} y1={MID} y2={MID} class="axis" />
-      <text x="6" y={MID - D_EXT + 10} class="lbl">▲ {rate(graph.downMax)}</text>
-      <text x="6" y={MID + U_EXT - 2} class="lbl">▼ {rate(graph.upMax)}</text>
+      <text x="6" y={MID - D_EXT + 10} class="lbl">▲ {rate(downMax)}{log ? " · log" : ""}</text>
+      <text x="6" y={MID + U_EXT - 2} class="lbl">▼ {rate(upMax)}</text>
       {#each ticks as t, i (t)}
         <text x={(i / (ticks.length - 1)) * (width - 40) + 6} y={H - 5} class="tick">{t}</text>
       {/each}

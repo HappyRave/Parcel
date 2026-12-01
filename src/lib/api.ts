@@ -202,6 +202,8 @@ export interface SetupView {
 export type Theme = "system" | "dark" | "light";
 export type GraphMode = "apps" | "two";
 export type Palette = "postal" | "vivid";
+export type Scale = "linear" | "log";
+export type Layers = "stacked" | "overlap";
 
 export interface HomeLocation {
   label: string;
@@ -381,6 +383,10 @@ export interface Navigate {
 export interface Settings {
   theme: Theme;
   graph: GraphMode;
+  scale: Scale;
+  layers: Layers;
+  /** Live graph blur strength in seconds (3 ≈ σ 2.5 s); 0 is off. */
+  smoothing: number;
   palette: Palette;
   home: HomeLocation | null;
   skippedUpdate: string | null;

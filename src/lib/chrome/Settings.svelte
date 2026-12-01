@@ -20,9 +20,23 @@
 
   // R4 S1: a sheet from the title bar's gear, over the app.
   type Choice<K extends keyof Settings> = { key: K; label: string; options: [Settings[K], string][] };
-  const general: [Choice<"theme">, Choice<"graph">, Choice<"palette">] = [
+  const general: [
+    Choice<"theme">,
+    Choice<"graph">,
+    Choice<"layers">,
+    Choice<"scale">,
+    Choice<"smoothing">,
+    Choice<"palette">,
+  ] = [
     { key: "theme", label: "Theme", options: [["system", "System"], ["dark", "Dark"], ["light", "Light"]] },
     { key: "graph", label: "Graph", options: [["apps", "By app"], ["two", "2 colours"]] },
+    { key: "layers", label: "Graph layers", options: [["stacked", "Stacked"], ["overlap", "Overlap"]] },
+    { key: "scale", label: "Graph scale", options: [["linear", "Linear"], ["log", "Log"]] },
+    {
+      key: "smoothing",
+      label: "Live smoothing",
+      options: [[0, "Off"], [3, "3 s"], [5, "5 s"], [10, "10 s"]],
+    },
     { key: "palette", label: "App colours", options: [["postal", "Postal inks"], ["vivid", "Vivid"]] },
   ];
 

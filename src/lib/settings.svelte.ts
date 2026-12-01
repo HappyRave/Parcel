@@ -8,6 +8,9 @@ export const resolveTheme = (theme: Theme, systemLight: boolean): "dark" | "ligh
 export const settings = $state<Settings>({
   theme: "system",
   graph: "apps",
+  scale: "linear",
+  layers: "stacked",
+  smoothing: 3,
   palette: "postal",
   home: null,
   skippedUpdate: null,

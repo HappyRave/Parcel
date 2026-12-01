@@ -26,6 +26,24 @@ pub enum GraphMode {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub enum Scale {
+    #[default]
+    Linear,
+    Log,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Layers {
+    /// R9 G2: apps stacked.
+    #[default]
+    Stacked,
+    /// R9 G1: each app's own hill, overlapping.
+    Overlap,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Palette {
     /// R5 P3 Postal inks.
     #[default]
@@ -35,14 +53,33 @@ pub enum Palette {
 }
 
 /// The user's choices on the settings sheet and map home; a missing field takes its default.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub theme: Theme,
     pub graph: GraphMode,
+    pub scale: Scale,
+    pub layers: Layers,
+    /// Live graph blur strength in seconds (3 ≈ σ 2.5 s); 0 is off.
+    pub smoothing: u8,
     pub palette: Palette,
     pub home: Option<HomeLocation>,
     pub skipped_update: Option<String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: Theme::default(),
+            graph: GraphMode::default(),
+            scale: Scale::default(),
+            layers: Layers::default(),
+            smoothing: 3,
+            palette: Palette::default(),
+            home: None,
+            skipped_update: None,
+        }
+    }
 }
 
 impl Settings {
@@ -89,8 +126,15 @@ mod tests {
         let s = Settings::load(&temp("missing")).unwrap();
         assert_eq!(s, Settings::default());
         assert_eq!(
-            (s.theme, s.graph, s.palette),
-            (Theme::System, GraphMode::Apps, Palette::Postal)
+            (s.theme, s.graph, s.scale, s.layers, s.smoothing, s.palette),
+            (
+                Theme::System,
+                GraphMode::Apps,
+                Scale::Linear,
+                Layers::Stacked,
+                3,
+                Palette::Postal
+            )
         );
     }
 
@@ -100,6 +144,9 @@ mod tests {
         let s = Settings {
             theme: Theme::Light,
             graph: GraphMode::Two,
+            scale: Scale::Log,
+            layers: Layers::Overlap,
+            smoothing: 10,
             palette: Palette::Vivid,
             home: Some(HomeLocation {
                 label: "Antwerp".into(),

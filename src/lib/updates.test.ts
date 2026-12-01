@@ -9,6 +9,9 @@ const mockSettings = vi.hoisted(() => ({
   settings: {
     theme: "system",
     graph: "apps",
+    scale: "linear",
+    layers: "stacked",
+    smoothing: 3,
     palette: "postal",
     home: null,
     skippedUpdate: null as string | null,
