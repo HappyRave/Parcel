@@ -256,16 +256,23 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             }
             _ => {}
         })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
+        .on_tray_icon_event(|tray, event| match event {
+            TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
                 rect,
                 ..
-            } = event
-            {
-                toggle_flyout(tray.app_handle(), rect);
+            } => toggle_flyout(tray.app_handle(), rect),
+            TrayIconEvent::DoubleClick {
+                button: MouseButton::Left,
+                ..
+            } => {
+                let app = tray.app_handle();
+                // Windows follows the double-click with one more click-up: don't reopen the flyout.
+                record_blur(app);
+                show_main(app, Navigate::default());
             }
+            _ => {}
         })
         .build(app)?;
 
