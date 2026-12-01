@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Bumped on any breaking change to the messages below.
-pub const PROTOCOL: u32 = 13;
+pub const PROTOCOL: u32 = 14;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -44,11 +44,33 @@ pub struct Capture {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Request {
-    /// History totals per app and host between two times (ms since the epoch).
-    Usage { from: u64, to: u64 },
+    /// History totals per app and host between two times (ms since the epoch); only `host`'s
+    /// traffic when set.
+    Usage {
+        from: u64,
+        to: u64,
+        #[serde(default)]
+        host: Option<String>,
+    },
     /// Per-app totals for each local calendar day from `from` to `to` (days since 1970-01-01,
-    /// both included).
-    Daily { from: i64, to: i64 },
+    /// both included); only `host`'s traffic when set.
+    Daily {
+        from: i64,
+        to: i64,
+        #[serde(default)]
+        host: Option<String>,
+    },
+    /// One host's history: `step`-long bins from `from` to `to` (ms since the epoch; no bins
+    /// when `step` is 0), its days from `days_from` to `days_to` (local day keys), all-time
+    /// totals, addresses and ports.
+    HostDetail {
+        host: String,
+        from: u64,
+        to: u64,
+        step: u64,
+        days_from: i64,
+        days_to: i64,
+    },
     /// Per-app totals in `step`-long bins from `from` to `to` (ms since the epoch); hosts only
     /// for the app at `hosts_of`.
     Series {
@@ -86,6 +108,7 @@ pub enum Reply {
         bins: Vec<Tick>,
     },
     Status(Status),
+    HostDetail(Box<HostDetail>),
     /// `None` when there is no icon (yet).
     Icon {
         icon: Option<Icon>,
@@ -102,6 +125,66 @@ pub struct Icon {
     pub mime: String,
     /// The file, base64.
     pub data: String,
+}
+
+/// One host's recorded history.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostDetail {
+    /// Latest metadata, counts zero; `None` when history hasn't seen the host.
+    pub host: Option<HostRate>,
+    /// The asked bins with traffic, oldest first: this host's bytes per app (no hosts).
+    pub bins: Vec<Tick>,
+    /// The asked days with traffic, oldest first: this host's bytes per app.
+    pub days: Vec<DayUsage>,
+    pub all_down: u64,
+    pub all_up: u64,
+    /// First local day with traffic.
+    pub first_day: Option<i64>,
+    /// End of the last recorded minute (else hour) with traffic, ms since the epoch.
+    pub last_seen: Option<u64>,
+    /// Newest first, at most `HOST_ADDRS`.
+    pub addrs: Vec<HostAddr>,
+    /// Every address ever seen, listed or not.
+    pub addr_count: u64,
+    /// Busiest first, at most `HOST_PORTS`.
+    pub ports: Vec<HostPort>,
+}
+
+/// Addresses and ports a `HostDetail` lists at most.
+pub const HOST_ADDRS: usize = 16;
+pub const HOST_PORTS: usize = 8;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostAddr {
+    pub ip: String,
+    /// Last seen, ms since the epoch.
+    pub last: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostPort {
+    /// `tcp` or `udp`.
+    pub proto: String,
+    pub port: u16,
+    pub down: u64,
+    pub up: u64,
+}
+
+/// One host's traffic through one remote address and service port (the lower of the flow's
+/// two ports) over a second.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostEnd {
+    pub host: String,
+    pub ip: String,
+    /// `tcp` or `udp`.
+    pub proto: String,
+    pub port: u16,
+    pub down: u64,
+    pub up: u64,
 }
 
 /// One local calendar day's traffic per app.
@@ -157,6 +240,9 @@ pub struct Tick {
     pub up: u64,
     /// Apps that moved data this second, busiest first.
     pub apps: Vec<AppRate>,
+    /// Remote hosts' addresses and ports this second (loopback has none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ends: Vec<HostEnd>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

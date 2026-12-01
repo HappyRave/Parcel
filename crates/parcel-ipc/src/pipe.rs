@@ -324,7 +324,7 @@ mod tests {
 
     fn echo_handler() -> Handler {
         Arc::new(|request| match request {
-            Request::Usage { from, to } => Reply::Usage {
+            Request::Usage { from, to, .. } => Reply::Usage {
                 apps: vec![AppRate {
                     name: format!("{from}-{to}"),
                     ..AppRate::default()
@@ -384,7 +384,7 @@ mod tests {
             at: 1000,
             down: 5,
             up: 6,
-            apps: Vec::new(),
+            ..Tick::default()
         };
         tx.send(tick.clone()).unwrap();
         assert_eq!(conn.next().await.unwrap(), Some(tick));
@@ -402,8 +402,13 @@ mod tests {
         let mut conn = connect(&name).await;
         let requester = conn.requester();
         let asking = tokio::spawn(async move {
-            let a = requester.request(Request::Usage { from: 1, to: 2 });
-            let b = requester.request(Request::Usage { from: 3, to: 4 });
+            let usage = |from, to| Request::Usage {
+                from,
+                to,
+                host: None,
+            };
+            let a = requester.request(usage(1, 2));
+            let b = requester.request(usage(3, 4));
             tokio::join!(a, b)
         });
         let ticking = tokio::spawn(async move {
@@ -446,8 +451,14 @@ mod tests {
         });
         let mut conn = connect(&name).await;
         let requester = conn.requester();
-        let asking =
-            tokio::spawn(async move { requester.request(Request::Usage { from: 0, to: 0 }).await });
+        let asking = tokio::spawn(async move {
+            let usage = Request::Usage {
+                from: 0,
+                to: 0,
+                host: None,
+            };
+            requester.request(usage).await
+        });
         assert_eq!(conn.next().await.unwrap(), None);
         dying.await.unwrap();
         assert!(asking.await.unwrap().is_err());

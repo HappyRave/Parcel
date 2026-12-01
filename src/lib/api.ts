@@ -147,6 +147,52 @@ export interface HostRow {
   spark: number[];
 }
 
+/** What the host drawer's totals and graph span: a view's range, or History's local days. */
+export type HostScope = { kind: "range"; range: Range } | { kind: "days"; from: number; to: number };
+
+/** The R10 D1 host drawer, built by the Rust side. */
+export interface HostView {
+  host: string;
+  color: number | null;
+  service: string | null;
+  domain: string | null;
+  country: string | null;
+  /** "Netherlands" for "NL". */
+  countryName: string | null;
+  city: string | null;
+  lat: number | null;
+  lon: number | null;
+  asn: number | null;
+  network: string | null;
+  device: string | null;
+  maker: string | null;
+  port: string | null;
+  /** Over the scope. */
+  down: number;
+  up: number;
+  packets: number;
+  todayDown: number;
+  todayUp: number;
+  allDown: number;
+  allUp: number;
+  firstDay: number | null;
+  /** ms since the epoch. */
+  lastSeen: number | null;
+  /** Traffic in the last few seconds. */
+  active: boolean;
+  graph: Graph;
+  /** Every app talking to it over the scope, by download. */
+  apps: AppRow[];
+  /** The last 30 local days, today last. */
+  days: { day: number; down: number; up: number }[];
+  today: number;
+  /** Newest first; a LAN device's own addresses lead. */
+  addrs: string[];
+  addrCount: number;
+  /** Busiest first. */
+  ports: { proto: string; port: number; down: number; up: number }[];
+}
+
 export interface Capture {
   npcap: boolean;
   etw: boolean;
@@ -415,8 +461,9 @@ export interface AppStats {
 
 export interface Commands {
   service_state: () => ServiceState;
-  history: (args: { days: number | null }) => HistoryView;
-  usage: (args: { from: number; to: number }) => AppRate[];
+  history: (args: { days: number | null; host: string | null }) => HistoryView;
+  usage: (args: { from: number; to: number; host: string | null }) => AppRate[];
+  host_detail: (args: { host: string; scope: HostScope }) => HostView;
   select_app: (args: { path: string | null }) => void;
   set_range: (args: { range: Range }) => void;
   map_view: (args: { range: Range; appFilter: string | null }) => MapView;
@@ -452,11 +499,16 @@ export const siteIcon = (service: string | null) => (service ? convertFileSrc(`s
 
 export const serviceState = () => invoke<ServiceState>("service_state");
 
-/** The History bars over the last `days` local days; null for every recorded day. */
-export const history = (days: number | null) => invoke<HistoryView>("history", { days });
+/** The History bars over the last `days` local days (null: every recorded day); one host's when set. */
+export const history = (days: number | null, host: string | null = null) =>
+  invoke<HistoryView>("history", { days, host });
 
 /** History totals per app and host over local days `from` to `to` (both included), busiest first. */
-export const usage = (from: number, to: number) => invoke<AppRate[]>("usage", { from, to });
+export const usage = (from: number, to: number, host: string | null = null) =>
+  invoke<AppRate[]>("usage", { from, to, host });
+
+/** One host's detail over `scope`, for the drawer. */
+export const hostDetail = (host: string, scope: HostScope) => invoke<HostView>("host_detail", { host, scope });
 
 /** Picks the app whose hosts the Live tab lists; null follows the busiest. */
 export const selectApp = (path: string | null) => invoke<void>("select_app", { path });

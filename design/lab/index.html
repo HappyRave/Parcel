@@ -370,6 +370,74 @@ h1 small { color: var(--mute); font-weight: 400; font-size: 14px; }
 .r9legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .r9lbl { font: 10px var(--mono); fill: var(--mute); }
 .r9tick { font: 10px var(--mono); fill: var(--dim); }
+/* -- R10: host detail */
+.r10 { --c0: #d15c56; --c1: #f6a65d; --c2: #b09733; --c3: #b3d587; --c4: #429a6c; --c5: #67c6cb; --c6: #4c88d3; --c7: #beafef; --c8: #a45b9f; --c9: #f183a7; --grey: #6b707a; --rowline: #1b1e23; }
+.r10 .light { --c0: #a82d2e; --c1: #ce7c22; --c2: #867003; --c3: #89ac58; --c4: #027347; --c5: #279ea4; --c6: #1d60ad; --c7: #9786c9; --c8: #7e3179; --c9: #c8577f; --grey: #9a9ca2; --rowline: #ebe6dc; }
+.r10win { display: flex; flex-direction: column; }
+.r10win svg { display: block; }
+.r10 .hrow, .r10 .approw { border-bottom-color: var(--rowline); }
+.r10 .hrow { cursor: pointer; }
+.r10 .hrow.sel { background: var(--raise); box-shadow: inset 2px 0 0 var(--kraft); }
+.r10 .light .hrow.sel, .r10 .light .approw.on { background: #e9e4d8; }
+.r10graph { position: relative; border-bottom: 1px solid var(--line); padding-top: 26px; }
+.r10lower { display: grid; grid-template-columns: 300px 1fr; flex: 1; min-height: 0; overflow: hidden; }
+.r10 .applist .approw { padding: 7px 12px; }
+.r10 .approw .nm { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.r10 .approw .nm small { color: var(--mute); font: 11px var(--mono); }
+.r10lbl { font: 10px var(--mono); fill: var(--mute); }
+.r10tick { font: 10px var(--mono); fill: var(--dim); }
+.r10drawer { position: absolute; top: 34px; right: 0; bottom: 0; width: 400px; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -24px 0 48px #0008; display: flex; flex-direction: column; overflow: hidden; }
+.light .r10drawer { box-shadow: -18px 0 40px #0002; }
+.r10card { width: 400px; min-height: 640px; position: relative; display: flex; flex-direction: column; background: var(--panel); }
+.r10dhead { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; padding: 14px 12px 8px 14px; align-items: start; }
+.r10dhead .ic { width: 32px; height: 32px; font-size: 16px; border-radius: 7px; }
+.r10dhead b { font-size: 16px; display: block; }
+.r10hn { font: 12px var(--mono); color: var(--mute); word-break: break-all; }
+.r10x { display: flex; gap: 2px; color: var(--mute); font-size: 13px; }
+.r10x span { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 5px; }
+.r10x span:hover { background: var(--raise); }
+.r10facts { padding: 0 14px 10px; display: flex; flex-wrap: wrap; gap: 5px 12px; font-size: 12px; color: var(--mute); align-items: center; border-bottom: 1px solid var(--line); }
+.r10facts b { color: var(--ink); font-weight: 600; }
+.r10tot { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+.r10tot > div { padding: 7px 14px; border-right: 1px solid var(--line); }
+.r10tot > div:last-child { border-right: 0; }
+.r10tot .k { font-size: 11px; color: var(--mute); white-space: nowrap; }
+.r10tot .v { font: 600 13px var(--mono); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; column-gap: 6px; align-items: baseline; }
+.r10tot .v > * { white-space: nowrap; }
+.r10tot .v small { font-weight: 400; }
+.r10sec { padding: 8px 14px; border-bottom: 1px solid var(--line); position: relative; }
+.r10sec h5 { margin: 0 0 6px; font: 11px var(--ui); color: var(--mute); text-transform: lowercase; display: flex; gap: 8px; }
+.r10sec h5 .sp { flex: 1; }
+.r10app { display: grid; grid-template-columns: 18px minmax(0, 1fr) 58px 52px; gap: 8px; align-items: center; padding: 3px 0; font-size: 12px; }
+.r10app .bar { grid-column: 2 / 5; margin-top: -1px; }
+.r10where { display: grid; grid-template-columns: 168px 1fr; gap: 12px; align-items: start; }
+.r10where svg { border-radius: 5px; background: var(--win); }
+.r10addr { font: 11px var(--mono); line-height: 17px; word-break: break-all; }
+.r10addr .k { color: var(--mute); font-family: var(--ui); }
+.r10act { display: flex; gap: 6px; padding: 10px 14px; margin-top: auto; border-top: 1px solid var(--line); }
+.r10btn { font: 12px var(--ui); padding: 4px 10px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); white-space: nowrap; }
+.nd { text-decoration: underline dotted var(--warn); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.r10legend { position: absolute; top: 7px; left: 12px; right: 12px; display: flex; gap: 12px; font: 11px var(--mono); color: var(--mute); white-space: nowrap; overflow: hidden; align-items: center; }
+.r10legend span { display: flex; align-items: center; gap: 5px; }
+.r10legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.r10legend .ctl { margin-left: auto; display: flex; gap: 2px; }
+.r10legend .ctl em { font-style: normal; padding: 1px 6px; border-radius: 4px; }
+.r10legend .ctl em.on { background: var(--raise); color: var(--ink); }
+.r10chip { border: 1px solid var(--kraft); color: var(--ink); border-radius: 10px; padding: 0 4px 0 8px; gap: 6px !important; }
+.r10chip u { text-decoration: none; color: var(--mute); padding: 0 3px; }
+.r10crumb { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--mute); }
+.r10crumb b { color: var(--ink); }
+.r10page { display: grid; grid-template-columns: 340px 1fr; flex: 1; min-height: 0; }
+.r10page > div:first-child { border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.r10expand { display: grid; grid-template-columns: 300px 1fr 230px; gap: 16px; padding: 10px 14px 12px 46px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: inset 2px 0 0 var(--kraft); }
+.r10expand h5 { margin: 0 0 6px; font: 11px var(--ui); color: var(--mute); text-transform: lowercase; }
+.r10strip { display: flex; gap: 14px; align-items: center; padding: 6px 14px; font-size: 12px; color: var(--mute); border-bottom: 1px solid var(--line); background: var(--panel); white-space: nowrap; overflow: hidden; }
+.r10strip b { color: var(--ink); font-weight: 600; }
+.r10strip .r10btn { padding: 2px 8px; font-size: 11px; }
+.r10states { display: grid; grid-template-columns: repeat(3, 400px); gap: 20px; }
+.r10states h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.r10states h4 span { color: var(--mute); font-weight: 400; }
+.r10quiet { position: absolute; inset: 26px 0 0; display: grid; place-items: center; font: 11px var(--mono); color: var(--mute); }
 
 </style>
 </head>
@@ -833,6 +901,39 @@ because Windows doesn't render flag emoji.</p>
       <li>Shape: G1, G2, G3, G4, G5 or G6 (or a mix, e.g. G2's stack with G5's top stroke)?</li>
       <li>Keep the smoothing setting (Off / 3 / 5 / 10 s), or fix the amount per shape and drop the setting?</li>
       <li>Should the scale label show the smoothed peak (as drawn) or the real 1 s peak?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============================================================ R10 -->
+<section class="round r3 r10" id="R10">
+  <h1>R10 <small>· Host detail</small></h1>
+  <p class="lede">Clicking a row in Live's host table opens that host in detail: who it is, where it sits, which apps talk to it (all apps, not only the one picked on the left),
+  its traffic over the current range, today and all time, and its last 30 days. Four ways to show it, all on the same mock: Chrome picked, <b>www.google.com</b> clicked.
+  Fields with a <span class="nd">dotted amber underline</span> need new data from the service (it doesn't keep them per host yet); everything else comes from what the history tables and <code>HostRate</code> already hold.</p>
+  <div class="labels">
+    <span class="tag decided">decided: R1 Live layout · H3 mirrored graph · R9 G2 stack · P3 inks · I3 plates · P2 stamps · T2 + L1 Paper</span>
+    <span class="tag decided">2026-12-01, owner: hosts only ("apps are already clickable")</span>
+    <span class="tag pick">Claude's pick: D1</span>
+    <span class="tag decided">verdict 2026-12-01, owner: "D1" · contents as drawn: "no" changes · addresses + ports: "yes" · History action: "yes" · "yes also map and other views"</span>
+    <span class="tag decided">built 2026-12-01</span>
+    <span class="tag placeholder">placeholder: mock traffic and totals · letter tiles stand in for favicons</span>
+  </div>
+  <div class="r9ctl"><span class="r9seg" id="R10_THEME"><span data-v="0">dark</span><span data-v="1">light</span></span></div>
+  <div id="R10_VARIANTS"></div>
+  <div class="qblock">
+    <h3>D1 states</h3>
+    <p>The drawer alone, at its 400 px width: one app only, a LAN device, a bare IP with no name, a host gone quiet in the range, the longest name, and L1 Paper light.</p>
+    <div class="r10states" id="R10_STATES"></div>
+  </div>
+  <div class="questions">
+    <h2>Open questions</h2>
+    <ol>
+      <li><b>Layout:</b> D1 drawer (Claude's pick), D2 drill-in page, D3 inline expand, or D4 graph focus?</li>
+      <li><b>Contents:</b> header + location / network / first and last seen · totals for range / today / all time · graph by app · apps · 30 days · map + addresses · actions. Anything to drop or add?</li>
+      <li><b>New data:</b> the IP addresses a name resolved to and the ports / transport used (443 udp = QUIC). The service would keep them per host (protocol bump). Worth it, or drop both?</li>
+      <li><b>Actions:</b> <code>Show on Map</code>, <code>Show in Flow</code>, <code>Copy name</code>. History has no per-host filter yet: add <code>History</code> too (new work), or leave it out?</li>
+      <li><b>Elsewhere:</b> open the same detail from Map's and Flow's host lists (and History's tables) too, or Live only for now?</li>
     </ol>
   </div>
 </section>
@@ -2723,6 +2824,342 @@ const R9_DATA = [{"label":"flat-ish \u00b7 22:03, 5 min","bands":[{"name":"Hue S
   }
 
   document.querySelectorAll("#R9 .r9seg span").forEach(s => s.addEventListener("click", () => { state[s.dataset.k] = s.dataset.v === "1"; render(); }));
+  render();
+})();
+</script>
+
+<script>
+(function () {
+  // ---------------------------------------------------------------- data helpers
+  function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
+  function wave(seed, n, base, bursts) {
+    const r = rng(seed);
+    const raw = Array.from({ length: n }, () => base * (0.3 + r() * 0.7));
+    bursts.forEach(([c, h, w]) => { for (let i = 0; i < n; i++) { raw[i] += h * Math.exp(-((i - c) ** 2) / (2 * w * w)); } });
+    return raw.map((_, i) => { let a = 0, k = 0; for (let j = -3; j <= 3; j++) { const v = raw[i + j]; if (v !== undefined) { const g = Math.exp(-(j * j) / 4); a += v * g; k += g; } } return a / k; });
+  }
+  const scale = (a, f) => a.map(v => v * f);
+  const N = 120;
+
+  // ---------------------------------------------------------------- drawing helpers
+  function mgraph(layers, w, h, o = {}) {
+    const n = layers[0].d.length, mid = Math.round(h * 0.68), top = 10, bot = h - (o.ticks ? 16 : 4);
+    let dm = 1e-9, um = 1e-9;
+    for (let i = 0; i < n; i++) {
+      dm = Math.max(dm, layers.reduce((a, l) => a + l.d[i], 0));
+      um = Math.max(um, layers.reduce((a, l) => a + l.u[i], 0));
+    }
+    if (o.quiet) { dm = um = 1; }
+    const X = i => (i / (n - 1) * w).toFixed(1);
+    let accD = new Array(n).fill(0), accU = new Array(n).fill(0), g = "";
+    for (const l of layers) {
+      const nd = accD.map((v, i) => v + l.d[i]), nu = accU.map((v, i) => v + l.u[i]);
+      const yd = v => (mid - v / dm * (mid - top)).toFixed(1), yu = v => (mid + v / um * (bot - mid)).toFixed(1);
+      g += `<polygon points="${nd.map((v, i) => `${X(i)},${yd(v)}`).join(" ")} ${accD.map((v, i) => `${X(i)},${yd(v)}`).reverse().join(" ")}" style="fill:${l.c}" fill-opacity=".9"/>`;
+      g += `<polygon points="${nu.map((v, i) => `${X(i)},${yu(v)}`).join(" ")} ${accU.map((v, i) => `${X(i)},${yu(v)}`).reverse().join(" ")}" style="fill:${l.c}" fill-opacity=".5"/>`;
+      accD = nd; accU = nu;
+    }
+    let t = "";
+    if (o.ticks) {
+      ["-5:00", "-4:00", "-3:00", "-2:00", "-1:00", "now"].forEach((s, i) => {
+        const x = i / 5 * w;
+        t += `<text x="${Math.min(Math.max(x, 14), w - 14)}" y="${h - 3}" text-anchor="middle" class="r10tick">${s}</text>`;
+      });
+    }
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+      <line x1="0" x2="${w}" y1="${top}" y2="${top}" style="stroke:var(--raise)"/>
+      ${g}
+      <line x1="0" x2="${w}" y1="${mid}" y2="${mid}" style="stroke:var(--dim)"/>
+      ${o.dl ? `<text x="5" y="${top + 10}" class="r10lbl">▲ ${o.dl}</text>` : ""}
+      ${o.ul ? `<text x="5" y="${bot - 2}" class="r10lbl">▼ ${o.ul}</text>` : ""}
+      ${t}
+    </svg>`;
+  }
+
+  function bars(seed, w, h, o = {}) {
+    const r = rng(seed), n = 30, bw = w / n, mid = Math.round(h * 0.7);
+    const d = Array.from({ length: n }, (_, i) => (o.from && i < o.from) ? 0 : 0.15 + r() * (i % 7 > 4 ? 0.4 : 1));
+    const u = d.map(v => v * (0.1 + r() * 0.15));
+    const dm = Math.max(...d), um = Math.max(...u, 1e-9);
+    let g = "";
+    d.forEach((v, i) => {
+      if (!v) { return; }
+      const x = (i * bw + 1).toFixed(1), ww = (bw - 2).toFixed(1);
+      const dh = v / dm * (mid - 2), uh = u[i] / um * (h - mid - 2);
+      g += `<rect x="${x}" y="${(mid - dh).toFixed(1)}" width="${ww}" height="${dh.toFixed(1)}" rx="1" style="fill:${i === n - 1 ? "var(--kraft)" : "var(--in)"}" fill-opacity="${i === n - 1 ? 1 : 0.7}"/>`;
+      g += `<rect x="${x}" y="${mid + 1}" width="${ww}" height="${uh.toFixed(1)}" rx="1" style="fill:var(--out)" fill-opacity=".55"/>`;
+    });
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${g}</svg>`;
+  }
+
+  const LAND = [
+    [[-9, 36], [-9, 43], [-2, 43], [-4, 48], [2, 51], [8, 54], [10, 58], [5, 61], [12, 67], [22, 71], [32, 69], [42, 67], [58, 69], [60, 50], [50, 40], [40, 41], [35, 36], [27, 37], [24, 38], [20, 40], [14, 45], [16, 40], [10, 44], [5, 43], [0, 39], [-5, 36]],
+    [[-5.5, 50], [1.5, 51.3], [1.6, 52.8], [-1.5, 55.6], [-2, 57.6], [-5.2, 58.6], [-6, 56], [-4.5, 54.4], [-5, 51.5]],
+    [[-10.2, 51.6], [-8, 51.9], [-6.1, 52.3], [-6, 54.5], [-7.5, 55.3], [-9.8, 54]],
+    [[-24, 65.5], [-18, 66.2], [-14, 65], [-16, 63.5], [-22, 64]],
+    [[-17, 15], [-14, 27], [-6, 35], [10, 37], [15, 32], [25, 31.5], [32.5, 31], [38, 21], [43, 12], [51, 12], [45, 2], [40, -10]],
+    [[10, 55], [12.5, 56], [16, 56], [18, 60], [17, 63], [22, 66], [25, 65], [21, 61], [19, 57.5], [16, 55]],
+  ];
+  function inPoly(x, y, p) {
+    let c = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) { c = !c; }
+    }
+    return c;
+  }
+  function minimap(lon, lat, w, h, city) {
+    const spanLon = 34, spanLat = spanLon * h / w * 0.66;
+    const l0 = lon - spanLon / 2, t0 = lat + spanLat / 2;
+    const step = 5;
+    let g = "";
+    for (let y = step / 2; y < h; y += step) {
+      for (let x = step / 2; x < w; x += step) {
+        const lo = l0 + x / w * spanLon, la = t0 - y / h * spanLat;
+        if (LAND.some(p => inPoly(lo, la, p))) { g += `<circle cx="${x}" cy="${y}" r="1.4" style="fill:var(--dim)"/>`; }
+      }
+    }
+    const px = w / 2, py = h / 2;
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${g}
+      <circle cx="${px}" cy="${py}" r="9" style="fill:var(--kraft)" fill-opacity=".18"/>
+      <circle cx="${px}" cy="${py}" r="3.5" style="fill:var(--kraft);stroke:var(--panel)" stroke-width="1.5"/>
+    </svg>`;
+  }
+
+  const tile = (L, bg, o = {}) => `<span class="ic let${o.sm ? " sm" : ""}" style="background:${bg};color:${o.ink || "#fff"}${o.ring ? `;box-shadow:0 0 0 2px ${bg}` : ""}">${L}</span>`;
+  const appTile = (a, sm) => tile(a.L, a.c === null ? "var(--grey)" : `var(--c${a.c})`, { sm, ink: a.ink });
+
+  // ---------------------------------------------------------------- mock world
+  const APPS = [
+    { n: "Google Chrome", exe: "chrome.exe", c: 6, L: "C", v: "36.7 MB", f: 1 },
+    { n: "Claude", exe: "claude.exe", c: 2, L: "C", v: "3.3 MB", f: 0.09 },
+    { n: "Unknown app", exe: "", c: null, L: "U", v: "3.1 MB", f: 0.085 },
+    { n: "Microsoft Edge WebView2", exe: "msedgewebview2.exe", c: 5, L: "E", v: "2.2 MB", f: 0.06 },
+    { n: "Claude Code", exe: "claude.exe", c: 9, L: "C", v: "602 KB", f: 0.02 },
+    { n: "Node.js JavaScript Runtime", exe: "node.exe", c: 8, L: "N", v: "536 KB", f: 0.015 },
+    { n: "Discord", exe: "Discord.exe", c: 7, L: "D", v: "223 KB", f: 0.006 },
+    { n: "SteelSeries GG", exe: "SteelSeriesGGEZ.exe", c: 4, L: "S", v: "82.8 KB", f: 0.002 },
+  ];
+  const ROWS = [
+    { svc: "Reddit", host: "packaged-media.redd.it", L: "R", bg: "#ff4500", cc: "BE", city: "Brussels (Brussels Capital)", net: "AS54113 Fastly, Inc.", pk: "12,827", d: "17.1 MB", u: "0 B", s: 3 },
+    { svc: "Reddit", host: "v.redd.it", L: "R", bg: "#ff4500", cc: "BE", city: "Brussels (Brussels Capital)", net: "AS54113 Fastly, Inc.", pk: "10,600", d: "14.0 MB", u: "0 B", s: 5 },
+    { svc: "Google", host: "www.google.com", L: "G", bg: "#4285f4", cc: "BE", city: "Saint-Ghislain", net: "AS15169 Google LLC", pk: "2,710", d: "3.6 MB", u: "204 KB", s: 7 },
+    { svc: "Proximus NV", host: "2a02:a03f:c09d:701:39df:fa40:e21e:9b1", L: "P", bg: "#5c2d91", cc: "BE", city: "Louvain-la-Neuve", net: "AS5432 Proximus NV", pk: "3,907", d: "883 KB", u: "0 B", s: 9 },
+    { svc: "deepco.app", host: "", L: "D", bg: "#2b3a2e", cc: "US", city: "Newark", net: "", pk: "716", d: "317 KB", u: "0 B", s: 11 },
+    { svc: "Reddit", host: "gql-realtime.reddit.com", L: "R", bg: "#ff4500", cc: "BE", city: "Brussels (Brussels Capital)", net: "AS54113 Fastly, Inc.", pk: "315", d: "196 KB", u: "67.6 KB", s: 13 },
+    { svc: "Reddit", host: "www.reddit.com", L: "R", bg: "#ff4500", cc: "BE", city: "Brussels (Brussels Capital)", net: "AS54113 Fastly, Inc.", pk: "336", d: "193 KB", u: "103 KB", s: 15 },
+    { svc: "YouTube", host: "music.youtube.com", L: "Y", bg: "#e5413a", cc: "CA", city: "Montreal", net: "AS15169 Google LLC", pk: "56", d: "49.7 KB", u: "0 B", s: 17 },
+    { svc: "Google", host: "fonts.gstatic.com", L: "G", bg: "#4285f4", cc: "BE", city: "Saint-Ghislain", net: "AS15169 Google LLC", pk: "98", d: "45.5 KB", u: "0 B", s: 19 },
+    { svc: "Discord", host: "gateway.discord.gg", L: "D", bg: "#5865f2", cc: "NL", city: "Amsterdam", net: "AS13335 Cloudflare", pk: "41", d: "12.2 KB", u: "6.1 KB", s: 21 },
+  ];
+  const SEL = 2;
+
+  const GOOGLE = {
+    svc: "Google", host: "www.google.com", L: "G", bg: "#4285f4", cc: "BE", city: "Saint-Ghislain", lon: 3.82, lat: 50.45, net: "AS15169 Google LLC",
+    rng: ["3.6 MB", "204 KB", "2,710"], today: ["48.2 MB", "3.1 MB"], all: ["1.94 GB", "142 MB"], first: "3 Nov", last: "now",
+    ports: "443 udp · 443 tcp", addrs: ["142.250.179.164", "142.250.179.132", "2a00:1450:400e:80f::2004"], dl: "84 KB/s", ul: "6 KB/s",
+    apps: [
+      { n: "Google Chrome", exe: "chrome.exe", c: 6, L: "C", d: "3.1 MB", u: "171 KB", f: 0.86, burst: [[34, 1, 5], [80, 2.6, 4], [104, 0.7, 7]] },
+      { n: "Microsoft Edge WebView2", exe: "msedgewebview2.exe", c: 5, L: "E", d: "412 KB", u: "28 KB", f: 0.11, burst: [[60, 0.5, 6]] },
+      { n: "Claude", exe: "claude.exe", c: 2, L: "C", d: "96 KB", u: "5 KB", f: 0.03, burst: [[95, 0.2, 5]] },
+    ],
+    seed: 21, days: 41,
+  };
+  const STATES = [
+    { title: "One app", sub: "· the apps block shrinks to its one row", h: {
+      svc: "Reddit", host: "packaged-media.redd.it", L: "R", bg: "#ff4500", cc: "BE", city: "Brussels (Brussels Capital)", lon: 4.35, lat: 50.85, net: "AS54113 Fastly, Inc.",
+      rng: ["17.1 MB", "0 B", "12,827"], today: ["212 MB", "1.2 MB"], all: ["3.08 GB", "18 MB"], first: "14 Nov", last: "now", ports: "443 udp",
+      addrs: ["151.101.1.140", "151.101.65.140", "+ 2 more"], dl: "1.4 MB/s", ul: "0 B/s",
+      apps: [{ n: "Google Chrome", exe: "chrome.exe", c: 6, L: "C", d: "17.1 MB", u: "0 B", f: 1, burst: [[66, 5, 3], [84, 0.7, 4]] }], seed: 5, days: 7 } },
+    { title: "LAN device", sub: "· no location or network; device facts instead", h: {
+      svc: "Router", host: "Sagemcom · DNS · 192.168.1.1", L: "R", bg: "var(--grey)", lan: true,
+      rng: ["91 KB", "38 KB", "1,204"], today: ["4.6 MB", "2.1 MB"], all: ["611 MB", "282 MB"], first: "21 Nov", last: "now", ports: "53 udp (DNS) · 80 tcp",
+      addrs: ["192.168.1.1", "fe80::a6b1:e9ff:fe12:343c"], mac: "a4:b1:e9:12:34:3c", dl: "1.1 KB/s", ul: "0.6 KB/s",
+      apps: [
+        { n: "Windows Services", exe: "svchost.exe", c: 3, L: "W", d: "58 KB", u: "24 KB", f: 0.64, burst: [[20, 0.4, 3], [70, 0.3, 3], [110, 0.5, 3]] },
+        { n: "Google Chrome", exe: "chrome.exe", c: 6, L: "C", d: "29 KB", u: "12 KB", f: 0.32, burst: [[66, 0.3, 3]] },
+        { n: "Parcel", exe: "parcel-service.exe", c: 1, L: "P", d: "4 KB", u: "2 KB", f: 0.04, burst: [[40, 0.05, 3]] },
+      ], seed: 8, days: 3 } },
+    { title: "Bare IP", sub: "· no DNS or SNI name; titled by its network", h: {
+      svc: "Proximus NV", host: "2a02:a03f:c09d:701:39df:fa40:e21e:9b1", L: "P", bg: "#5c2d91", cc: "BE", city: "Louvain-la-Neuve", lon: 4.61, lat: 50.67, net: "AS5432 Proximus NV",
+      rng: ["883 KB", "0 B", "3,907"], today: ["9.4 MB", "40 KB"], all: ["9.4 MB", "40 KB"], first: "today 13:41", last: "now", ports: "443 udp",
+      addrs: ["2a02:a03f:c09d:701:39df:fa40:e21e:9b1"], noname: true, dl: "96 KB/s", ul: "0 B/s",
+      apps: [{ n: "Google Chrome", exe: "chrome.exe", c: 6, L: "C", d: "883 KB", u: "0 B", f: 1, burst: [[100, 1.2, 6]] }], seed: 9, days: 11, from: 29 } },
+    { title: "Quiet in the range", sub: "· nothing in 5 m; totals and days still there", h: {
+      svc: "Spotify", host: "audio-ak.spotifycdn.com", L: "S", bg: "#1db954", cc: "SE", city: "Stockholm", lon: 18.07, lat: 59.33, net: "AS16625 Akamai Technologies",
+      rng: ["0 B", "0 B", "0"], today: ["38.0 MB", "0.4 MB"], all: ["1.21 GB", "11 MB"], first: "2 Nov", last: "13:58", ports: "443 tcp",
+      addrs: ["23.48.164.94", "23.48.164.112"], quiet: true,
+      apps: [{ n: "Spotify", exe: "Spotify.exe", c: 4, L: "S", d: "0 B", u: "0 B", f: 0, burst: [] }], seed: 12, days: 13 } },
+    { title: "Longest name", sub: "· the name wraps; long app names ellipsise", h: {
+      svc: "Amazon Web Services", host: "prod-telemetry-ingest-eu-west-1.d3k8a7x2q9z1lm.cloudfront.net", L: "A", bg: "#232f3e", cc: "IE", city: "Dublin (Leinster)", lon: -6.26, lat: 53.35, net: "AS16509 Amazon.com, Inc.",
+      rng: ["1,023.4 MB", "48.7 MB", "1,204,377"], today: ["18.42 GB", "901 MB"], all: ["1,284.9 GB", "64.1 GB"], first: "12 Oct", last: "now", ports: "443 tcp · 443 udp · 8443 tcp",
+      addrs: ["2600:9000:2147:6a00:1d:4f3a:9c40:93a1", "2600:9000:2147:a400:1d:4f3a:9c40:93a1", "+ 11 more"], dl: "11.8 MB/s", ul: "612 KB/s",
+      apps: [
+        { n: "SteelSeries GG Engine Telemetry Helper", exe: "SteelSeriesGGEZ.exe", c: 4, L: "S", d: "702.1 MB", u: "31.0 MB", f: 0.69, burst: [[50, 3, 10]] },
+        { n: "Unknown app", exe: "", c: null, L: "U", d: "301.0 MB", u: "17.2 MB", f: 0.29, burst: [[90, 2, 8]] },
+        { n: "Node.js JavaScript Runtime", exe: "node.exe", c: 8, L: "N", d: "20.3 MB", u: "0.5 MB", f: 0.02, burst: [[20, 0.3, 4]] },
+      ], seed: 15, days: 17 } },
+    { title: "L1 Paper", sub: "· light theme", light: true, h: GOOGLE },
+  ];
+
+  function layersOf(h) {
+    return h.apps.map((a, i) => {
+      const d = h.quiet ? new Array(N).fill(0) : wave(h.seed + i * 3, N, a.f * 0.12, a.burst);
+      return { c: a.c === null ? "var(--grey)" : `var(--c${a.c})`, d, u: h.quiet ? d : scale(wave(h.seed + i * 3 + 1, N, a.f * 0.1, a.burst.map(([c, hh, w]) => [c + 2, hh * 0.25, w])), 1) };
+    });
+  }
+
+  // ---------------------------------------------------------------- detail blocks
+  function head(h) {
+    return `<div class="r10dhead">${tile(h.L, h.bg)}
+      <div style="min-width:0"><b>${h.svc}</b><div class="r10hn">${h.host || "&nbsp;"}</div>${h.noname ? `<div class="r10hn" style="font-family:var(--ui);font-size:11px">no DNS or SNI name seen for this address</div>` : ""}</div>
+      <div class="r10x"><span title="Copy name">⧉</span><span title="Close (Esc)">✕</span></div></div>`;
+  }
+  function facts(h) {
+    const where = h.lan
+      ? `<span>Local network</span><span>MAC <b class="nd">${h.mac}</b></span>`
+      : `<span style="display:flex;gap:6px;align-items:center"><span class="stamp">${h.cc}</span><b>${h.city}</b></span><span>${h.net}</span>`;
+    return `<div class="r10facts">${where}<span>first seen <b>${h.first}</b></span><span>last <b>${h.last}</b></span><span>ports <b class="nd">${h.ports}</b></span></div>`;
+  }
+  function totals(h) {
+    const v = (d, u) => `<span class="in">${d}</span> <small class="out">${u}</small>`;
+    return `<div class="r10tot">
+      <div><div class="k">last 5 min · ${h.rng[2]} pk</div><div class="v">${v(h.rng[0], h.rng[1])}</div></div>
+      <div><div class="k">today</div><div class="v">${v(...h.today)}</div></div>
+      <div><div class="k">all time</div><div class="v">${v(...h.all)}</div></div></div>`;
+  }
+  function graphSec(h, w, gh) {
+    return `<div class="r10sec" style="padding-bottom:4px"><h5><span>traffic · last 5 min</span><span class="sp"></span><span>by app</span></h5>
+      <div style="position:relative">${mgraph(layersOf(h), w, gh, { dl: h.dl, ul: h.ul, quiet: h.quiet })}
+      ${h.quiet ? `<div class="r10quiet" style="inset:0">quiet for 5 min · last traffic 13:58</div>` : ""}</div></div>`;
+  }
+  function appsSec(h, max = 4) {
+    const rows = h.apps.slice(0, max).map(a => `<div class="r10app">${appTile(a, true)}
+      <span class="ell">${a.n} <small class="mute" style="font:11px var(--mono)">${a.exe}</small></span>
+      <span class="num r in">${a.d}</span><span class="num r out">${a.u}</span>
+      <div class="bar"><b style="width:${Math.max(a.f * 100, a.f ? 1 : 0)}%;background:${a.c === null ? "var(--grey)" : `var(--c${a.c})`}"></b></div></div>`).join("");
+    return `<div class="r10sec"><h5><span>${h.apps.length === 1 ? "app" : `${h.apps.length} apps`} talking to it</span><span class="sp"></span><span>↓ &nbsp; ↑</span></h5>${rows}</div>`;
+  }
+  function daysSec(h, w) {
+    return `<div class="r10sec"><h5><span>last 30 days</span><span class="sp"></span><span>today <span style="color:var(--kraft)">■</span></span></h5>${bars(h.days, w, 40, { from: h.from })}</div>`;
+  }
+  function whereSec(h) {
+    const addrs = h.addrs.map(a => `<div>${a}</div>`).join("");
+    const left = h.lan
+      ? `<div class="r10addr"><div class="k">role</div><div>default gateway</div><div class="k" style="margin-top:4px">maker</div><div>Sagemcom</div></div>`
+      : minimap(h.lon, h.lat, 168, 92);
+    return `<div class="r10sec"><h5><span>${h.lan ? "device" : "where"}</span></h5>
+      <div class="r10where">${left}<div class="r10addr nd" style="text-decoration:none"><div class="k"><span class="nd">${h.addrs.length > 1 ? "seen at" : "address"}</span></div>${addrs}</div></div></div>`;
+  }
+  function actions(h) {
+    return `<div class="r10act">${h.lan ? "" : `<span class="r10btn">Show on Map</span>`}<span class="r10btn">Show in Flow</span><span class="r10btn">Copy name</span></div>`;
+  }
+  function drawerBody(h) {
+    return head(h) + facts(h) + totals(h) + graphSec(h, 372, 84) + appsSec(h) + daysSec(h, 372) + whereSec(h) + actions(h);
+  }
+
+  // ---------------------------------------------------------------- Live window
+  function title() {
+    return `<div class="title"><div class="brand"><svg width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="9" rx="1.5" fill="none" stroke="var(--kraft)" stroke-width="1.4"/><path d="M8 4v9M2 8h12" stroke="var(--kraft)" stroke-width="1.2"/></svg>parcel</div>
+      <div class="tabs"><span class="on">Live</span><span>Map</span><span>Flow</span><span>History</span></div>
+      <div class="status"><span class="pill"><i></i>npcap</span><span class="pill"><i></i>etw</span><span class="pill"><i></i>service</span></div>
+      <div class="spacer"></div><div class="wbtn" style="color:var(--kraft)">⚙</div><div class="wbtn">–</div><div class="wbtn">▢</div><div class="wbtn">✕</div></div>`;
+  }
+  function kpis() {
+    const k = (a, b, c) => `<div class="kpi"><div class="k">${a}</div><div class="v ${c || ""}">${b}</div></div>`;
+    return `<div class="kpis">${k("download", '5.9 <small>KB/s</small>', "in")}${k("upload", '8.8 <small>KB/s</small>', "out")}${k("today ↓", '26.8 <small>GB</small>')}${k("today ↑", '1.5 <small>GB</small>')}${k("packets / min", "8,077")}${k("talking now", '8 <small>apps · 11 hosts</small>')}</div>`;
+  }
+  function mainGraph(w) {
+    const L = [
+      { c: "var(--c6)", d: wave(1, N, 0.05, [[72, 4.4, 3], [86, 0.6, 4]]), u: wave(2, N, 0.03, [[86, 0.5, 3]]) },
+      { c: "var(--c8)", d: wave(3, N, 0.02, [[20, 0.2, 4]]), u: wave(4, N, 0.03, [[20, 0.25, 4], [60, 0.2, 4]]) },
+      { c: "var(--c9)", d: wave(5, N, 0.02, [[86, 0.3, 4]]), u: wave(6, N, 0.02, [[86, 0.3, 3]]) },
+      { c: "var(--c2)", d: wave(7, N, 0.02, [[88, 0.2, 4]]), u: wave(8, N, 0.01, []) },
+      { c: "var(--grey)", d: wave(9, N, 0.02, []), u: wave(10, N, 0.01, [[100, 0.1, 4]]) },
+    ];
+    const legend = [["Google Chrome", "c6"], ["Node.js JavaScript Runtime", "c8"], ["Claude Code", "c9"], ["Claude", "c2"], ["other", "grey"]]
+      .map(([n, c]) => `<span><i style="background:var(--${c})"></i>${n}</span>`).join("");
+    return `<div class="r10graph"><div class="r10legend">${legend}<span class="ctl"><em class="on">by app</em><em>2 colours</em><em class="on">lin</em><em>log</em><em class="on">5m</em><em>1h</em><em>24h</em><em>30d</em></span></div>
+      ${mgraph(L, w, 150, { dl: "4.4 MB/s", ul: "551 KB/s", ticks: true })}</div>`;
+  }
+  function focusGraph(w) {
+    const h = GOOGLE;
+    const legend = `<span class="r10chip">${tile(h.L, h.bg, { sm: true })}<b style="color:var(--ink)">www.google.com</b><u>✕</u></span>` +
+      h.apps.map(a => `<span><i style="background:var(--c${a.c})"></i>${a.n} <b class="in" style="font-weight:400">${a.d}</b></span>`).join("");
+    return `<div class="r10graph"><div class="r10legend">${legend}<span class="ctl"><em class="on">by app</em><em>2 colours</em><em class="on">lin</em><em>log</em><em class="on">5m</em><em>1h</em><em>24h</em><em>30d</em></span></div>
+      ${mgraph(layersOf(h), w, 150, { dl: h.dl, ul: h.ul, ticks: true })}</div>
+      <div class="r10strip"><span style="display:flex;gap:6px;align-items:center"><span class="stamp">BE</span><b>Saint-Ghislain</b></span><span>AS15169 Google LLC</span>
+        <span>today <b class="in">48.2 MB</b> <b class="out">3.1 MB</b></span><span>all time <b class="in">1.94 GB</b> <b class="out">142 MB</b></span>
+        <span>first seen <b>3 Nov</b></span><span class="nd">142.250.179.164 +2</span><span class="nd">443 udp · tcp</span>
+        <span class="spacer"></span><span class="r10btn">Show on Map</span><span class="r10btn">Show in Flow</span></div>`;
+  }
+  function appList() {
+    return `<div class="applist"><div class="listhead"><span>apps</span><span class="spacer"></span><span>last 5 min</span></div>` +
+      APPS.map((a, i) => `<div class="approw${i === 0 ? " on" : ""}">${appTile(a)}<span class="nm ell"><b class="ell" style="font-weight:600">${a.n}</b><small class="ell">${a.exe}</small></span><span class="num in">${a.v}</span>
+        <div class="bar"><b style="width:${a.f * 100}%;background:var(--in)"></b></div></div>`).join("") + `</div>`;
+  }
+  function spark(seed) {
+    const v = wave(seed, 60, 0.05, [[rng(seed)() * 60, 1, 1.5]]), m = Math.max(...v);
+    return `<svg width="64" height="16"><polyline points="${v.map((x, i) => `${(i / 59 * 64).toFixed(1)},${(15 - x / m * 13).toFixed(1)}`).join(" ")}" fill="none" style="stroke:var(--in)" stroke-width="1.2"/></svg>`;
+  }
+  function hostTable(o = {}) {
+    const rows = ROWS.map((r, i) => {
+      const row = `<div class="hrow${i === o.sel ? " sel" : ""}">${tile(r.L, r.bg)}
+        <div class="svc ell"><b class="ell">${r.svc}</b>${r.host ? `<span class="ell">${r.host}</span>` : ""}</div>
+        <div class="loc"><span class="stamp">${r.cc}</span><span class="ell">${r.city}</span></div>
+        <div class="ell mute">${r.net}</div><div class="num r">${r.pk}</div><div class="num r in">${r.d}</div><div class="num r out">${r.u}</div>${spark(r.s)}</div>`;
+      return row + (i === o.sel && o.expand ? o.expand : "");
+    }).join("");
+    return `<div class="hosttable"><div class="listhead"><span>google chrome is talking to</span><span class="spacer"></span><span>sorted by ↓</span></div>
+      <div class="hrow head"><span></span><span>service · host</span><span>location</span><span>network</span><span class="r">packets</span><span class="r">↓</span><span class="r">↑</span><span>60 s</span></div>${rows}</div>`;
+  }
+  const win = (light, h, inner) => `<div class="win r10win${light ? " light" : ""}" style="height:${h}px">${inner}</div>`;
+
+  // ---------------------------------------------------------------- variants
+  const W = 1258;
+  const VARIANTS = [
+    { code: "D1", name: "Drawer", pick: true,
+      note: "<b>Why the pick:</b> the host table and the graph stay in sight, so you can click down the list and the drawer follows the click; there's room for everything (graph by app, totals, apps, 30 days, map, addresses) without a new page; it closes like the Settings sheet (✕ or Esc). The same drawer can open later from Map's and Flow's host rows.",
+      draw: light => win(light, 720, title() + kpis() + mainGraph(W) + `<div class="r10lower">${appList()}${hostTable({ sel: SEL })}</div><div class="r10drawer">${drawerBody(GOOGLE)}</div>`) },
+    { code: "D2", name: "Drill-in page",
+      note: "The apps and hosts panes give way to a host page with a breadcrumb back (Esc or ‹ also go back). Most room: a full-width graph and a bigger map. You lose the list while you look, so comparing two hosts means going back and forth.",
+      draw: light => {
+        const h = GOOGLE;
+        const page = `<div class="r10crumb"><span class="r10btn" style="padding:1px 8px">‹</span><span>Google Chrome</span><span>›</span><b>Google · www.google.com</b><span class="spacer"></span><span class="r10btn">Show on Map</span><span class="r10btn">Show in Flow</span><span class="r10btn">Copy name</span></div>
+          <div class="r10page"><div>${head(h).replace('<div class="r10x"><span title="Copy name">⧉</span><span title="Close (Esc)">✕</span></div>', "<span></span>")}${facts(h)}${totals(h)}
+            <div class="r10sec" style="border-bottom:0"><h5><span>where</span></h5>${minimap(h.lon, h.lat, 312, 120)}<div class="r10addr" style="margin-top:8px"><div class="k"><span class="nd">seen at</span></div>${h.addrs.map(a => `<div>${a}</div>`).join("")}</div></div></div>
+            <div>${graphSec(h, 888, 170)}<div style="display:grid;grid-template-columns:1fr 1fr">${appsSec(h)}<div style="border-left:1px solid var(--line)">${daysSec(h, 416)}</div></div></div></div>`;
+        return win(light, 720, title() + kpis() + mainGraph(W) + `<div style="display:flex;flex-direction:column;flex:1;min-height:0">${page}</div>`);
+      } },
+    { code: "D3", name: "Inline expand",
+      note: "The row opens in place and pushes the rows below down; a second click closes it, and several can be open at once. Lightest, keeps everything else as is, but there's no room for the map or the 30 days, and it scrolls the list.",
+      draw: light => {
+        const h = GOOGLE;
+        const ex = `<div class="r10expand">
+          <div><h5>traffic · last 5 min · by app</h5>${mgraph(layersOf(h), 300, 96, { dl: h.dl, ul: h.ul })}</div>
+          <div style="min-width:0"><h5>${h.apps.length} apps talking to it</h5>${appsSec(h).replace(/<div class="r10sec">|<h5>.*?<\/h5>/g, "").replace(/<\/div>$/, "")}</div>
+          <div class="r10addr" style="font-family:var(--ui);font-size:12px;line-height:19px">
+            <div><span class="mute">today</span> <b class="num in">48.2 MB</b> <b class="num out">3.1 MB</b></div>
+            <div><span class="mute">all time</span> <b class="num in">1.94 GB</b> <b class="num out">142 MB</b></div>
+            <div><span class="mute">first seen</span> 3 Nov · <span class="nd">443 udp · tcp</span></div>
+            <div class="num nd" style="font-size:11px">142.250.179.164 +2</div>
+            <div style="display:flex;gap:6px;margin-top:6px"><span class="r10btn">Map</span><span class="r10btn">Flow</span><span class="r10btn">Copy</span></div></div></div>`;
+        return win(light, 720, title() + kpis() + mainGraph(W) + `<div class="r10lower">${appList()}${hostTable({ sel: SEL, expand: ex })}</div>`);
+      } },
+    { code: "D4", name: "Graph focus",
+      note: "No new panel: the big Live graph switches to this host, split by the apps talking to it, and a facts strip sits under it. ✕ on the chip (or clicking the row again) brings back all apps. Cheapest to build and the graph stays big, but there's only one line for facts: no map, no 30 days, apps only as the legend.",
+      draw: light => win(light, 720, title() + kpis() + focusGraph(W) + `<div class="r10lower">${appList()}${hostTable({ sel: SEL })}</div>`) },
+  ];
+
+  let light = false;
+  function render() {
+    document.getElementById("R10_VARIANTS").innerHTML = VARIANTS.map(v => `<div class="variant">
+      <div class="vhead"><span class="code">${v.code}</span><h2>${v.name}</h2>${v.pick ? `<span class="pickbadge">CLAUDE'S PICK</span>` : ""}</div>
+      <p class="vnote">${v.note}</p>${v.draw(light)}</div>`).join("");
+    document.getElementById("R10_STATES").innerHTML = STATES.map(s => `<div><h4>${s.title} <span>${s.sub}</span></h4>
+      <div class="win${s.light || light ? " light" : ""}" style="width:400px"><div class="r10card">${drawerBody(s.h)}</div></div></div>`).join("");
+    document.querySelectorAll("#R10_THEME span").forEach(s => s.classList.toggle("on", (s.dataset.v === "1") === light));
+  }
+  document.querySelectorAll("#R10_THEME span").forEach(s => s.addEventListener("click", () => { light = s.dataset.v === "1"; render(); }));
   render();
 })();
 </script>

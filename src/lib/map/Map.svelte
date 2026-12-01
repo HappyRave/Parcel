@@ -18,6 +18,7 @@
   import { bytes, count, rate } from "$lib/format";
   import { change, settings } from "$lib/settings.svelte";
   import Tile from "$lib/live/Tile.svelte";
+  import { drawer, focus, followScope, openHost } from "$lib/host/drawer.svelte";
   import { activeBounds, dotMatrixPath, makeProjector, type Bounds, type MapFraming } from "./world";
 
   let { service }: { service: ServiceState } = $props();
@@ -47,6 +48,18 @@
   const geoDownloading = $derived(
     connected && geoStatus !== null && geoStatus.geoMonth === null && geoStatus.geoChecking,
   );
+
+  $effect(() => {
+    if (focus.map) {
+      selectedPlace = focus.map.place;
+      range = focus.map.range;
+      focus.map = null;
+    }
+  });
+
+  $effect(() => {
+    followScope({ kind: "range", range });
+  });
 
   async function load() {
     try {
@@ -465,7 +478,15 @@
         <div class="rows">
           {#each detail.hosts as h (`${h.appPath}:${h.host}`)}
             {@const net = h.asn ? `AS${h.asn} ${h.network ?? ""}` : "Local"}
-            <div class="drow">
+            <div
+              class="drow pick"
+              data-host
+              class:sel={drawer.host === h.host}
+              role="button"
+              tabindex="0"
+              onclick={() => openHost(h.host, { kind: "range", range })}
+              onkeydown={(e) => e.key === "Enter" && openHost(h.host, { kind: "range", range })}
+            >
               <Tile label={h.service ?? "?"} color={h.color} icon={siteIcon(h.service)} />
               <div class="ell" title={h.host}>
                 <b>{h.service ?? h.host}</b>
@@ -937,6 +958,16 @@
     padding: 8px 14px;
     border-bottom: 1px solid var(--rowline);
     align-items: start;
+  }
+  .pick {
+    cursor: pointer;
+  }
+  .pick:hover {
+    background: color-mix(in srgb, var(--raise) 50%, transparent);
+  }
+  .pick.sel {
+    background: var(--raise);
+    box-shadow: inset 2px 0 0 var(--kraft);
   }
   .hostline {
     font-size: 11px;

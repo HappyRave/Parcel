@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { history, usage, type AppRate, type HistoryView } from "$lib/api";
   import { bytes, daySpan } from "$lib/format";
+  import { focus, followScope, openHost } from "$lib/host/drawer.svelte";
   import Apps from "$lib/live/Apps.svelte";
   import HistoryGraph, { type Span } from "./HistoryGraph.svelte";
 
@@ -22,7 +23,7 @@
 
   async function loadBars() {
     try {
-      view = await history(ranges[range].days);
+      view = await history(ranges[range].days, focus.historyHost);
       error = null;
     } catch (e) {
       error = String(e);
@@ -31,7 +32,7 @@
 
   async function loadTables(s: Span) {
     try {
-      apps = await usage(s.from, s.to);
+      apps = await usage(s.from, s.to, focus.historyHost);
       error = null;
     } catch (e) {
       error = String(e);
@@ -40,6 +41,7 @@
 
   $effect(() => {
     void range;
+    void focus.historyHost;
     picked = null;
     loadBars();
   });
@@ -47,6 +49,12 @@
   $effect(() => {
     if (span) {
       loadTables(span);
+    }
+  });
+
+  $effect(() => {
+    if (span) {
+      followScope({ kind: "days", from: span.from, to: span.to });
     }
   });
 
@@ -73,6 +81,8 @@
       onselect={(s) => (picked = s)}
       ranges={ranges.map((r) => r.label)}
       bind:range
+      host={focus.historyHost}
+      onclearhost={() => (focus.historyHost = null)}
     />
   {/if}
   <div class="lower">
@@ -87,7 +97,12 @@
       {/if}
       {#if error}<span class="err">{error}</span>{/if}
     </section>
-    <Apps {apps} amount={bytes} empty="Nothing recorded in this range yet." />
+    <Apps
+      {apps}
+      amount={bytes}
+      empty="Nothing recorded in this range yet."
+      onhost={(host) => span && openHost(host, { kind: "days", from: span.from, to: span.to })}
+    />
   </div>
 </div>
 

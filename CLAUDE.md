@@ -109,7 +109,7 @@ History (`store.rs`): `parcel.db` in the data folder, WAL. Tables `apps`, `hosts
 metadata) and `minute` / `hour` / `day` totals keyed (t, app, host), never packets. The
 `Recorder` folds ticks into the current minute and writes all three resolutions in one
 transaction when the minute ends (and on shutdown); minute rows go after 24 h, hour rows after
-30 days, day rows never. Day keys are local calendar days (decided 2026-11-30, the owner
+30 days, day rows never. `host_addr` / `host_port` keep each host's addresses and ports forever. Day keys are local calendar days (decided 2026-11-30, the owner
 picked "Local midnight": "today" follows the user's clock, the UTC offset taken at write time). `Store::usage` reads the finest table still
 covering the range's start, so edges snap to that resolution. The app asks through the pipe
 (`Request::Usage` → `Reply::Usage`, matched by id between ticks); the service answers from a
@@ -229,12 +229,14 @@ crates/parcel-service   binary; main.rs parses console / install / uninstall / r
                         build tools), delay-loads wpcap.dll, and pins WaitOnAddress /
                         WakeByAddress* to synchronization.lib ahead of pcap's windows-sys 0.36
 src-tauri               keeps one pipe Connection, live.rs builds the Live view, history.rs the
-                        History bars, settings.rs the saved settings, icons.rs exe icons and the
+                        History bars, host.rs the host drawer, settings.rs the saved settings,
+                        icons.rs exe icons and the
                         `icon` URI scheme (in lib.rs), setup.rs the first-run wizard, elevate.rs
                         UAC launches, app_stats.rs Parcel's CPU & RAM monitor (app, WebView2,
                         parcel-service via NtQuerySystemInformation), updater.rs GitHub Releases
                         update checks/installs; emits `live`, `service`, `settings`,
                         `update-progress`; commands `service_state`, `history`, `usage`,
+                        `host_detail`,
                         `select_app`, `set_range`, `map_view`, `flow_view`, `home_presets`,
                         `tray_view`, `open_main`, `resize_tray`, `hide_tray`, `status`,
                         `update_geo`, `clear_history`, `get_settings`, `set_settings`,
@@ -250,7 +252,8 @@ src/                    lib/api.ts wraps invoke/listen; lib/dev/mock.ts (fake ba
                         routes/+page.svelte; lib/chrome/ TitleBar, Settings, UpdateDialog,
                         AppStatsBar; lib/live/ Kpis, LiveGraph, AppList, HostTable, Tile (Live
                         tab), Apps.svelte (History's tables); lib/history/ History (bars +
-                        tables), HistoryGraph
+                        tables), HistoryGraph; lib/host/ HostDrawer, HostGraph,
+                        drawer.svelte.ts (open host, scope, jump focus)
 spikes/                 throwaway research code, not in the workspace
 ```
 
@@ -442,5 +445,27 @@ Design rounds live on `design/lab/index.html` (`design-round` skill), never deci
   (3 s ≈ σ 2.5 s), the ▲/▼ labels show the smoothed peak, "Graph layers" sits on the settings
   sheet only. Log on stacks (Live and History) log-scales the total, then splits it by app share,
   so the bottom app doesn't swallow the height. The lin | log toggle sits on both graphs.
+- **R10 host detail (decided 2026-12-01):** the owner: "D1". Clicking a host row opens a 400 px
+  drawer on the right under the title bar (another row switches it; ✕ or Esc closes): name + copy,
+  location, network, first / last seen, ports; totals for the range / today / all time; the host's
+  graph by app; every app talking to it (not only the picked one); last 30 days; mini dot map (LAN
+  rows: role, maker, MAC) and addresses; Show on Map / Show in Flow / Copy name. Contents as
+  drawn ("no" changes). The service keeps each host's addresses and ports (the owner: "yes"); a
+  History action opens History filtered to the host (the owner: "yes", the filter itself not
+  drawn); the drawer opens from host rows in Live, Map and the other views ("yes also map and
+  other views"). **Built 2026-12-01:** the engine tags each tick with `Tick.ends` (host, remote
+  IP, tcp/udp, service port = the lower of the flow's two ports; none for loopback); the
+  `Recorder` writes them per minute to `host_addr` (ip, last seen) and `host_port` (bytes).
+  `Request::HostDetail` → `Store::host_detail` (bins, days, all-time, first day, last seen, 16
+  addresses, 8 ports); `Usage` / `Daily` take an optional `host` (History's filter chip).
+  `PROTOCOL = 14`. `src-tauri/src/host.rs` joins it with live seconds (`host_detail { host,
+  scope }`, the store answer cached for its minute); `lib/host/HostDrawer.svelte` polls it every
+  second. Claude's picks, OK'd with the plan: the scope follows the view (Live / Map / Flow
+  range, History's picked days); the tray doesn't open it; Show on Map / Show in Flow / History
+  close the drawer (it would cover Map's rail and Flow's inspector) and focus the target view
+  (`lib/host/drawer.svelte.ts` `focus`). The owner's follow-ups (2026-12-01): sections keep fixed
+  heights across hosts; the map is a 100°-wide 4:3 crop around the pin with the city and country
+  name beside it; a click anywhere but the drawer or a `data-host` row closes it; from Map and
+  Flow, "Show in Live" sets Live's range, picks the host's busiest app and keeps the drawer.
 - **Parcel's own traffic (decided 2026-11-23):** the owner: "Parcel's own favicon traffic is shown as
   Parcel's traffic". Parcel is listed like any other app.

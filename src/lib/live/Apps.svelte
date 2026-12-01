@@ -1,12 +1,20 @@
 <script lang="ts">
   import type { AppRate } from "$lib/api";
   import { hostLines, rate } from "$lib/format";
+  import { drawer } from "$lib/host/drawer.svelte";
 
   let {
     apps,
     amount = rate,
     empty = "No traffic this second.",
-  }: { apps: AppRate[]; amount?: (bytes: number) => string; empty?: string } = $props();
+    onhost,
+  }: {
+    apps: AppRate[];
+    amount?: (bytes: number) => string;
+    empty?: string;
+    /** A host row was clicked. */
+    onhost?: (host: string) => void;
+  } = $props();
 
   let picked = $state<string | null>(null);
   const selected = $derived(apps.find((a) => a.path === picked) ?? apps[0]);
@@ -45,7 +53,12 @@
         {#each selected?.hosts ?? [] as h (h.host)}
           {@const network = h.asn ? `AS${h.asn} ${h.network ?? ""}` : ""}
           {@const lines = hostLines(h)}
-          <tr>
+          <tr
+            class:pick={onhost}
+            class:on={drawer.host === h.host}
+            data-host={onhost ? "" : undefined}
+            onclick={() => onhost?.(h.host)}
+          >
             <td class="name svc" title={lines.tip}>
               <b>{lines.title}</b>
               {#if lines.detail}<span>{lines.detail}</span>{/if}
@@ -106,6 +119,12 @@
   }
   tbody tr.on {
     background: var(--raise);
+  }
+  tbody tr.pick {
+    cursor: pointer;
+  }
+  tbody tr.pick:hover {
+    background: color-mix(in srgb, var(--raise) 50%, transparent);
   }
   .name {
     max-width: 0;

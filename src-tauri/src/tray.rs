@@ -543,6 +543,7 @@ mod tests {
             down: 5000,
             up: 500,
             apps,
+            ends: Vec::new(),
         });
         let view = build_view(&live);
         assert_eq!(view.apps.len(), 5);

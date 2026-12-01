@@ -15,12 +15,17 @@
     onselect,
     ranges,
     range = $bindable(),
+    host = null,
+    onclearhost,
   }: {
     view: HistoryView;
     selected: Span | null;
     onselect: (span: Span | null) => void;
     ranges: readonly string[];
     range: number;
+    /** Only this host's traffic is shown, with a chip to show every host again. */
+    host?: string | null;
+    onclearhost?: () => void;
   } = $props();
 
   // R4 Y1, drawn like Live (R3 H3): download above the line, upload below on its own, shorter,
@@ -163,6 +168,12 @@
     <button class:on={!log} onclick={() => change({ scale: "linear" })}>lin</button>
     <button class:on={log} onclick={() => change({ scale: "log" })}>log</button>
     <span class="gap"></span>
+    {#if host}
+      <span class="chip" title="Only {host}'s traffic">
+        {host}<button aria-label="Show every host" onclick={() => onclearhost?.()}>✕</button>
+      </span>
+      <span class="gap"></span>
+    {/if}
     {#each ranges as r, k (r)}
       <button class:on={k === range} onclick={() => (range = k)}>{r}</button>
     {/each}
@@ -282,6 +293,24 @@
   }
   .bar .gap {
     width: 10px;
+  }
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font: 11px var(--mono);
+    color: var(--ink);
+    border: 1px solid var(--kraft);
+    border-radius: 10px;
+    padding: 0 2px 0 8px;
+    max-width: 260px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bar .chip button {
+    padding: 1px 5px;
+    color: var(--mute);
   }
   .grid {
     stroke: var(--raise);

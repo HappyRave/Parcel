@@ -16,6 +16,8 @@ import type {
   HistoryView,
   HomeLocation,
   HostRow,
+  HostScope,
+  HostView,
   LiveView,
   MapHostRow,
   MapView,
@@ -268,16 +270,27 @@ export function installMock() {
   const commands: { [K in keyof Commands]: Commands[K] } = {
     service_state: () => ({ ...state }),
     ...setup,
-    history: ({ days }) => historyView(days),
-    usage: ({ from, to }) => {
+    history: ({ days, host }) => historyView(days, host),
+    usage: ({ from, to, host }) => {
       let down = 0;
       let up = 0;
       for (let d = from; d <= to; d++) {
         down += dayDown(d);
         up += dayUp(d);
       }
-      return traffic(down, up);
+      const all = traffic(down, up);
+      if (host === null) {
+        return all;
+      }
+      return all
+        .map((a) => {
+          const hosts = a.hosts.filter((h) => h.host === host);
+          const sum = (k: "down" | "up" | "packetsDown" | "packetsUp") => hosts.reduce((s, h) => s + h[k], 0);
+          return { ...a, hosts, down: sum("down"), up: sum("up"), packetsDown: sum("packetsDown"), packetsUp: sum("packetsUp") };
+        })
+        .filter((a) => a.hosts.length > 0);
     },
+    host_detail: ({ host, scope }) => mockHostView(host, scope, series),
     select_app: ({ path }) => {
       selected = path;
       void emit("live", view());
@@ -463,8 +476,75 @@ const dayDown = (day: number) => {
 };
 const dayUp = (day: number) => (recorded(day) ? 1.5e9 * (0.4 + 0.6 * Math.abs(noise(day, 2))) : 0);
 
-/** The History bars as the Rust side builds them: top 4 apps, then "other". */
-function historyView(days: number | null): HistoryView {
+/** The host drawer over fake traffic: the host's share of each app that talks to it. */
+function mockHostView(name: string, scope: HostScope, series: { d: number; u: number }[]): HostView {
+  const talking = APPS.flatMap((a) => a.hosts.filter((h) => h.host === name).map((h) => ({ a, h })));
+  if (talking.length === 0) {
+    throw new Error(`mock: no host ${name}`);
+  }
+  const h = talking[0].h;
+  const today = localToday();
+  const days = scope.kind === "days" ? scope.to - scope.from + 1 : 0;
+  const step = scope.kind === "days" ? 86_400_000 : scope.range === "5m" ? 1000 : scope.range === "1h" ? 60_000 : scope.range === "24h" ? 600_000 : 14_400_000;
+  const slots = scope.kind === "days" ? days : scope.range === "5m" ? WINDOW : scope.range === "1h" ? 60 : scope.range === "24h" ? 144 : 180;
+  const pick = (i: number) => series[(i * 7) % series.length];
+  const bands = talking.map(({ a, h: x }) => ({
+    name: a.name,
+    color: a.color,
+    down: Array.from({ length: slots }, (_, i) => pick(i).d * a.down * x.share),
+    up: Array.from({ length: slots }, (_, i) => pick(i).u * a.up * x.share),
+  }));
+  const total = (k: "down" | "up") => Array.from({ length: slots }, (_, i) => bands.reduce((s, b) => s + b[k][i], 0));
+  const secs = step / 1000;
+  const down = Math.round(total("down").reduce((s, v) => s + v, 0) * secs);
+  const up = Math.round(total("up").reduce((s, v) => s + v, 0) * secs);
+  const share = talking.reduce((s, t) => s + t.a.down * t.h.share, 0);
+  return {
+    ...h,
+    countryName: h.country ? (MOCK_COUNTRIES[h.country] ?? h.country) : null,
+    down,
+    up,
+    packets: Math.round(down / 1300),
+    todayDown: Math.round(dayDown(today) * share * 0.6),
+    todayUp: Math.round(dayUp(today) * share * 0.6),
+    allDown: Math.round(dayDown(today) * share * 140),
+    allUp: Math.round(dayUp(today) * share * 140),
+    firstDay: today - 140,
+    lastSeen: Date.now(),
+    active: true,
+    graph: {
+      start: Date.now() - (slots - 1) * step,
+      step,
+      downMax: Math.max(...total("down")),
+      upMax: Math.max(...total("up")),
+      down: total("down"),
+      up: total("up"),
+      bands,
+    },
+    apps: talking.map(({ a, h: x }) => ({
+      path: a.path,
+      name: a.name,
+      exe: a.path.split("\\").pop() ?? "",
+      color: a.color,
+      down: Math.round(down * ((a.down * x.share) / share)),
+      up: Math.round(up * ((a.down * x.share) / share)),
+    })),
+    days: Array.from({ length: 30 }, (_, i) => {
+      const day = today - 29 + i;
+      return { day, down: Math.round(dayDown(day) * share * 0.6), up: Math.round(dayUp(day) * share * 0.6) };
+    }),
+    today,
+    addrs: h.addrs.length > 0 ? h.addrs : ["142.250.179.164", "142.250.179.132", "2a00:1450:400e:80f::2004"],
+    addrCount: h.addrs.length > 0 ? h.addrs.length : 3,
+    ports: h.service === "Local network" ? [{ proto: "udp", port: 53, down: 40_000, up: 18_000 }] : [
+      { proto: "udp", port: 443, down: 3_100_000, up: 170_000 },
+      { proto: "tcp", port: 443, down: 412_000, up: 28_000 },
+    ],
+  };
+}
+
+/** The History bars as the Rust side builds them: top 4 apps, then "other"; a host's sliver when set. */
+function historyView(days: number | null, host: string | null = null): HistoryView {
   const today = localToday();
   const from = days === null ? today - RECORDED + 1 : today - days + 1;
   const step = today - from + 1 > 90 ? 7 : 1;
@@ -478,8 +558,9 @@ function historyView(days: number | null): HistoryView {
     }
     return s;
   };
-  const down = bars.map((_, i) => sum(dayDown, i));
-  const up = bars.map((_, i) => sum(dayUp, i));
+  const slice = host === null ? 1 : 0.04;
+  const down = bars.map((_, i) => sum(dayDown, i) * slice);
+  const up = bars.map((_, i) => sum(dayUp, i) * slice);
   const band = (name: string, color: number | null, dShare: number, uShare: number) => ({
     name,
     color,

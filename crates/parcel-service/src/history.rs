@@ -47,10 +47,10 @@ pub fn handler(
         })
     };
     Ok(Arc::new(move |request| match request {
-        Request::Usage { from, to } => store
+        Request::Usage { from, to, host } => store
             .lock()
             .expect("history store lock")
-            .usage(from, to, now_millis(), local_offset())
+            .usage(from, to, now_millis(), local_offset(), host.as_deref())
             .map_or_else(
                 |e| {
                     tracing::error!("history query failed: {e}");
@@ -58,10 +58,10 @@ pub fn handler(
                 },
                 |apps| Reply::Usage { apps },
             ),
-        Request::Daily { from, to } => store
+        Request::Daily { from, to, host } => store
             .lock()
             .expect("history store lock")
-            .daily(from, to)
+            .daily(from, to, host.as_deref())
             .map_or_else(
                 |e| {
                     tracing::error!("daily history query failed: {e}");
@@ -87,6 +87,27 @@ pub fn handler(
                     error(e)
                 },
                 |bins| Reply::Series { bins },
+            ),
+        Request::HostDetail { step, .. } if step % 60_000 != 0 => {
+            error(format!("bad host detail step {step} ms"))
+        }
+        Request::HostDetail {
+            host,
+            from,
+            to,
+            step,
+            days_from,
+            days_to,
+        } => store
+            .lock()
+            .expect("history store lock")
+            .host_detail(&host, (from, to, step), (days_from, days_to))
+            .map_or_else(
+                |e| {
+                    tracing::error!("host detail query failed: {e}");
+                    error(e)
+                },
+                |d| Reply::HostDetail(Box::new(d)),
             ),
         Request::Status => status(),
         Request::UpdateGeo => {

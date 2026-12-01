@@ -213,7 +213,7 @@ pub fn local_midnight(now_ms: u64, offset: i64) -> u64 {
     u64::try_from(midnight).unwrap_or(0) * 1000
 }
 
-fn exe_of(path: &str) -> String {
+pub(crate) fn exe_of(path: &str) -> String {
     if !path.contains('\\') {
         return String::new();
     }
@@ -322,6 +322,11 @@ impl Live {
     pub fn recent_usage(&self, seconds: usize) -> Vec<AppRate> {
         let skip = self.ticks.len().saturating_sub(seconds);
         merge_ticks(self.ticks.iter().skip(skip))
+    }
+
+    /// The live window's ticks, oldest first.
+    pub fn ticks(&self) -> impl Iterator<Item = &Tick> {
+        self.ticks.iter()
     }
 
     /// Merged app/host totals from live ticks newer than `as_of`.
@@ -617,7 +622,7 @@ pub(crate) fn merge_usage(base: &mut Vec<AppRate>, more: Vec<AppRate>) {
 
 /// The graph over `items` (slot, tick or history bin), as bytes per second: each slot's bytes
 /// over the seconds `secs` it covers.
-fn graph(
+pub(crate) fn graph(
     start: u64,
     step: u64,
     secs: &[u64],
@@ -776,6 +781,7 @@ mod tests {
             down: apps.iter().map(|a| a.down).sum(),
             up: apps.iter().map(|a| a.up).sum(),
             apps,
+            ends: Vec::new(),
         }
     }
 

@@ -12,6 +12,7 @@
     type ServiceState,
   } from "$lib/api";
   import { bytes } from "$lib/format";
+  import { focus, followScope } from "$lib/host/drawer.svelte";
   import FlowInspector from "./FlowInspector.svelte";
   import Sankey from "./Sankey.svelte";
 
@@ -25,6 +26,19 @@
   let error = $state<string | null>(null);
 
   const npcap = $derived(service.state === "connected" && service.capture.npcap);
+
+  $effect(() => {
+    if (focus.flow) {
+      group = "services";
+      range = focus.flow.range;
+      pick = { kind: "target", target: focus.flow.target };
+      focus.flow = null;
+    }
+  });
+
+  $effect(() => {
+    followScope({ kind: "range", range });
+  });
 
   async function load() {
     try {

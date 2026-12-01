@@ -2,6 +2,7 @@
   import { appIcon, RANGES, siteIcon, type FlowDetail, type FlowGroup, type Range } from "$lib/api";
   import { bytes, count } from "$lib/format";
   import Tile from "$lib/live/Tile.svelte";
+  import { drawer, openHost } from "$lib/host/drawer.svelte";
 
   let {
     detail,
@@ -36,7 +37,15 @@
     </div>
     <div class="rows">
       {#each detail.hosts as h (`${h.appName}:${h.host}`)}
-        <div class="drow">
+        <div
+          class="drow pick"
+          data-host
+          class:sel={drawer.host === h.host}
+          role="button"
+          tabindex="0"
+          onclick={() => openHost(h.host, { kind: "range", range })}
+          onkeydown={(e) => e.key === "Enter" && openHost(h.host, { kind: "range", range })}
+        >
           <Tile label={h.service ?? "?"} color={h.color} icon={siteIcon(h.service)} />
           <div class="ell host" title={h.host}>{h.host}</div>
           <span class="num in">{bytes(h.down)}</span>
@@ -97,6 +106,16 @@
     padding: 8px 14px;
     border-bottom: 1px solid var(--rowline);
     align-items: center;
+  }
+  .pick {
+    cursor: pointer;
+  }
+  .pick:hover {
+    background: color-mix(in srgb, var(--raise) 50%, transparent);
+  }
+  .pick.sel {
+    background: var(--raise);
+    box-shadow: inset 2px 0 0 var(--kraft);
   }
   .host {
     font-weight: 600;

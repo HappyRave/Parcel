@@ -23,6 +23,8 @@
   import HostTable from "$lib/live/HostTable.svelte";
   import Kpis from "$lib/live/Kpis.svelte";
   import LiveGraph from "$lib/live/LiveGraph.svelte";
+  import HostDrawer from "$lib/host/HostDrawer.svelte";
+  import { followScope, openHost } from "$lib/host/drawer.svelte";
   import { followSettings } from "$lib/settings.svelte";
   import { checkForUpdates, dismissOffer, skipOffer, updates } from "$lib/updates.svelte";
 
@@ -37,6 +39,13 @@
 
   const selectedName = $derived(live?.apps.find((a) => a.path === live?.selected)?.name ?? "");
   const npcap = $derived(service.state === "connected" && service.capture.npcap);
+  const liveRange = $derived(live?.range ?? "5m");
+
+  $effect(() => {
+    if (tab === "Live") {
+      followScope({ kind: "range", range: liveRange });
+    }
+  });
 
   /** Asks until the service has answered or is known to be missing, then opens the wizard if needed. */
   function decideFirstRun() {
@@ -120,7 +129,13 @@
       <LiveGraph graph={live.graph} range={live.range} />
       <div class="lower">
         <AppList apps={live.apps} selected={live.selected} range={live.range} onpick={(path) => selectApp(path)} />
-        <HostTable hosts={live.hosts} app={selectedName} packets={npcap} range={live.range} />
+        <HostTable
+          hosts={live.hosts}
+          app={selectedName}
+          packets={npcap}
+          range={live.range}
+          onpick={(host) => openHost(host, { kind: "range", range: liveRange })}
+        />
       </div>
     {:else}
       <p class="todo">Waiting for the service…</p>
@@ -133,6 +148,9 @@
     <History />
   {:else}
     <p class="todo">{tab} isn't built yet.</p>
+  {/if}
+  {#if !wizard}
+    <HostDrawer {tab} packets={npcap} ontab={(t) => (tab = t as (typeof tabs)[number])} />
   {/if}
 
   <footer>

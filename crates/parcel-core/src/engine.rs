@@ -5,7 +5,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use parcel_ipc::messages::{AppRate, HostRate, Tick};
+use parcel_ipc::messages::{AppRate, HostEnd, HostRate, Tick};
 
 use crate::event::{Dir, Event, Flow, Millis, NameSource, Proto, now_millis};
 use crate::geo::Geo;
@@ -89,6 +89,8 @@ struct Remote {
     peer: Option<(Proto, u16)>,
     /// LAN and loopback only: the well-known port in use.
     label: Option<&'static str>,
+    /// Not loopback: the protocol and service port (the lower of the flow's two ports).
+    end: Option<(Proto, u16)>,
 }
 
 #[derive(Default)]
@@ -323,6 +325,7 @@ impl<P: Processes> Engine<P> {
         let geo = Arc::clone(&self.geo);
         let geo = geo.read().expect("geo lock");
         let mut by_path: HashMap<String, (AppRate, HostRows)> = HashMap::new();
+        let mut ends: HashMap<(String, IpAddr, Proto, u16), Rates> = HashMap::new();
         let second: Vec<_> = self.second.drain().collect();
         for (pid, counts) in second {
             let app = match pid {
@@ -347,6 +350,11 @@ impl<P: Processes> Engine<P> {
             rate.packets_up += counts.total.packets_up;
             for (remote, r) in counts.hosts {
                 let row = self.host_of(remote, at, &geo);
+                if let Some((proto, port)) = remote.end {
+                    ends.entry((row.host.clone(), remote.ip, proto, port))
+                        .or_default()
+                        .merge(r);
+                }
                 let (h, labelled) = hosts
                     .entry(row.host.clone())
                     .or_insert_with(|| (HostRate { port: None, ..row }, 0));
@@ -381,12 +389,31 @@ impl<P: Processes> Engine<P> {
                 .then(a.name.cmp(&b.name))
         });
         drop(geo);
+        let mut ends: Vec<HostEnd> = ends
+            .into_iter()
+            .map(|((host, ip, proto, port), r)| HostEnd {
+                host,
+                ip: ip.to_string(),
+                proto: match proto {
+                    Proto::Tcp => "tcp",
+                    Proto::Udp => "udp",
+                }
+                .to_owned(),
+                port,
+                down: r.down,
+                up: r.up,
+            })
+            .collect();
+        ends.sort_by(|a, b| {
+            (&a.host, &a.ip, &a.proto, a.port).cmp(&(&b.host, &b.ip, &b.proto, b.port))
+        });
 
         let tick = Tick {
             at,
             down: self.down,
             up: self.up,
             apps,
+            ends,
         };
         self.down = 0;
         self.up = 0;
@@ -416,6 +443,7 @@ impl<P: Processes> Engine<P> {
             } else {
                 None
             },
+            end: (!loopback).then(|| (flow.proto, flow.local.port().min(flow.remote.port()))),
         };
         let counts = match pid {
             Some(pid) => self.second.entry(Some(pid)).or_default(),
@@ -536,6 +564,44 @@ mod tests {
         )
         .tick(1000);
         assert_eq!((tick.at, tick.down, tick.up), (1000, 2000, 60));
+    }
+
+    #[test]
+    fn ticks_list_each_hosts_addresses_and_service_ports() {
+        let tick = engine(
+            false,
+            &[
+                name("192.0.2.1", "www.example.com", NameSource::Sni),
+                name("192.0.2.2", "www.example.com", NameSource::Sni),
+                transfer(7, 50000, "192.0.2.1", Dir::In, 400),
+                transfer(7, 50000, "192.0.2.1", Dir::Out, 40),
+                transfer(8, 50001, "192.0.2.2", Dir::In, 100),
+                transfer(7, 50002, "127.0.0.1", Dir::In, 9),
+            ],
+        )
+        .tick(1000);
+        let ends: Vec<_> = tick
+            .ends
+            .iter()
+            .map(|e| {
+                (
+                    e.host.as_str(),
+                    e.ip.as_str(),
+                    e.proto.as_str(),
+                    e.port,
+                    e.down,
+                    e.up,
+                )
+            })
+            .collect();
+        assert_eq!(
+            ends,
+            [
+                ("www.example.com", "192.0.2.1", "tcp", 443, 400, 40),
+                ("www.example.com", "192.0.2.2", "tcp", 443, 100, 0),
+            ],
+            "one row per address across apps; loopback has none"
+        );
     }
 
     #[test]

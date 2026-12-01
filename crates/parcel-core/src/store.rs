@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use parcel_ipc::messages::{AppRate, DayUsage, HostRate, Tick};
-use rusqlite::{Connection, OpenFlags, params};
+use parcel_ipc::messages::{
+    AppRate, DayUsage, HOST_ADDRS, HOST_PORTS, HostAddr, HostDetail, HostPort, HostRate, Tick,
+};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 
 /// Minute rows are kept this long, hour rows `HOUR_KEEP`; day rows forever.
 const MINUTE_KEEP: i64 = 24 * 60;
@@ -38,7 +40,20 @@ CREATE TABLE IF NOT EXISTS day (
     down INTEGER NOT NULL, up INTEGER NOT NULL, pdown INTEGER NOT NULL, pup INTEGER NOT NULL,
     PRIMARY KEY (t, app, host)
 ) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS day_by_host ON day (host, t);
+CREATE TABLE IF NOT EXISTS host_addr (
+    host INTEGER NOT NULL, ip TEXT NOT NULL, last INTEGER NOT NULL,
+    PRIMARY KEY (host, ip)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS host_port (
+    host INTEGER NOT NULL, proto TEXT NOT NULL, port INTEGER NOT NULL,
+    down INTEGER NOT NULL, up INTEGER NOT NULL,
+    PRIMARY KEY (host, proto, port)
+) WITHOUT ROWID;
 ";
+
+/// A host's addresses and ports over a minute: `(host, ip, proto, port)` → `(down, up)`.
+pub type Ends = HashMap<(String, String, String, u16), (u64, u64)>;
 
 /// The local UTC offset in seconds right now; UTC when the OS won't say.
 #[must_use]
@@ -121,11 +136,18 @@ impl Store {
         Ok(())
     }
 
-    /// Adds one minute's totals (`apps`, all ending in minute `at_ms`) to every resolution.
+    /// Adds one minute's totals (`apps`, all ending in minute `at_ms`) to every resolution, and
+    /// its hosts' addresses and ports (`ends`, hosts unknown to `apps` skipped).
     ///
     /// # Errors
     /// On any SQLite failure; nothing of the minute is written then.
-    pub fn add(&mut self, at_ms: u64, offset: i64, apps: &[AppRate]) -> rusqlite::Result<()> {
+    pub fn add(
+        &mut self,
+        at_ms: u64,
+        offset: i64,
+        apps: &[AppRate],
+        ends: &Ends,
+    ) -> rusqlite::Result<()> {
         let keys = [
             ("minute", key(at_ms, MINUTE_MS)),
             ("hour", key(at_ms, HOUR_MS)),
@@ -190,6 +212,23 @@ impl Store {
                     }
                 }
             }
+            let mut find = tx.prepare_cached("SELECT id FROM hosts WHERE host = ?1")?;
+            let mut addr = tx.prepare_cached(
+                "INSERT INTO host_addr (host, ip, last) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (host, ip) DO UPDATE SET last = MAX(last, excluded.last)",
+            )?;
+            let mut port = tx.prepare_cached(
+                "INSERT INTO host_port (host, proto, port, down, up) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT (host, proto, port) DO UPDATE SET
+                   down = down + excluded.down, up = up + excluded.up",
+            )?;
+            for ((host, ip, proto, p), (down, up)) in ends {
+                let Some(hid) = find.query_row([host], |r| r.get::<_, i64>(0)).optional()? else {
+                    continue;
+                };
+                addr.execute(params![hid, ip, int(at_ms)])?;
+                port.execute(params![hid, proto, p, int(*down), int(*up)])?;
+            }
         }
         tx.commit()
     }
@@ -218,7 +257,7 @@ impl Store {
         self.db.execute_batch(
             "BEGIN;
              DELETE FROM minute; DELETE FROM hour; DELETE FROM day;
-             DELETE FROM apps; DELETE FROM hosts;
+             DELETE FROM apps; DELETE FROM hosts; DELETE FROM host_addr; DELETE FROM host_port;
              COMMIT;
              VACUUM;",
         )?;
@@ -228,6 +267,7 @@ impl Store {
 
     /// Totals per app and host from `from_ms` to `to_ms`, busiest first, read from the finest
     /// resolution still kept for `from_ms` (so edges snap to minutes, hours or local days).
+    /// Only `host`'s rows when set.
     ///
     /// # Errors
     /// On any SQLite failure.
@@ -237,6 +277,7 @@ impl Store {
         to_ms: u64,
         now_ms: u64,
         offset: i64,
+        host: Option<&str>,
     ) -> rusqlite::Result<Vec<AppRate>> {
         let age = now_ms.saturating_sub(from_ms);
         let (table, from, to) = if age <= MINUTE_KEEP.unsigned_abs() * MINUTE_MS {
@@ -251,11 +292,11 @@ impl Store {
                     h.asn, h.network, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup),
                     h.device, h.maker, h.port, h.addrs
              FROM {table} t JOIN apps a ON a.id = t.app JOIN hosts h ON h.id = t.host
-             WHERE t.t BETWEEN ?1 AND ?2
+             WHERE t.t BETWEEN ?1 AND ?2 AND (?3 IS NULL OR h.host = ?3)
              GROUP BY t.app, t.host"
         ))?;
         let mut apps: HashMap<String, AppRate> = HashMap::new();
-        let rows = stmt.query_map([from, to], |r| {
+        let rows = stmt.query_map(params![from, to, host], |r| {
             let path: String = r.get(0)?;
             let name: String = r.get(1)?;
             let n = |i| r.get::<_, i64>(i).map(i64::unsigned_abs);
@@ -310,45 +351,246 @@ impl Store {
     }
 
     /// Per-app totals (no hosts) for each local day from `from` to `to` (day keys, both
-    /// included), days with traffic only, oldest first.
+    /// included), days with traffic only, oldest first. Only `host`'s traffic when set.
     ///
     /// # Errors
     /// On any SQLite failure.
-    pub fn daily(&self, from: i64, to: i64) -> rusqlite::Result<Vec<DayUsage>> {
-        let mut stmt = self.db.prepare_cached(
-            "SELECT t.t, a.path, a.name, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
-             FROM day t JOIN apps a ON a.id = t.app
-             WHERE t.t BETWEEN ?1 AND ?2
-             GROUP BY t.t, t.app
-             ORDER BY t.t",
-        )?;
-        let rows = stmt.query_map([from, to], |r| {
-            let n = |i| r.get::<_, i64>(i).map(i64::unsigned_abs);
-            let app = AppRate {
-                path: r.get(1)?,
-                name: r.get(2)?,
-                down: n(3)?,
-                up: n(4)?,
-                packets_down: n(5)?,
-                packets_up: n(6)?,
-                hosts: Vec::new(),
-            };
-            Ok((r.get::<_, i64>(0)?, app))
-        })?;
-        let mut days: Vec<DayUsage> = Vec::new();
-        for row in rows {
-            let (day, app) = row?;
-            match days.last_mut() {
-                Some(d) if d.day == day => d.apps.push(app),
-                _ => days.push(DayUsage {
-                    day,
-                    apps: vec![app],
-                }),
-            }
-        }
-        Ok(days)
+    pub fn daily(&self, from: i64, to: i64, host: Option<&str>) -> rusqlite::Result<Vec<DayUsage>> {
+        let id = match host {
+            Some(h) => match self.host_id(h)? {
+                Some(id) => Some(id),
+                None => return Ok(Vec::new()),
+            },
+            None => None,
+        };
+        days_of(&self.db, from, to, id)
     }
 
+    fn host_id(&self, host: &str) -> rusqlite::Result<Option<i64>> {
+        self.db
+            .prepare_cached("SELECT id FROM hosts WHERE host = ?1")?
+            .query_row([host], |r| r.get(0))
+            .optional()
+    }
+
+    /// One host's history: `step_ms`-long bins from `from_ms` to `to_ms` (none when `step_ms`
+    /// is 0; hour table for whole-hour steps, else minutes), its local days from `days.0` to
+    /// `days.1`, all-time totals, last addresses and busiest ports.
+    ///
+    /// # Errors
+    /// On any SQLite failure.
+    pub fn host_detail(
+        &self,
+        host: &str,
+        (from_ms, to_ms, step_ms): (u64, u64, u64),
+        days: (i64, i64),
+    ) -> rusqlite::Result<HostDetail> {
+        // Every query sees the same snapshot, whatever the recorder writes meanwhile.
+        let tx = self.db.unchecked_transaction()?;
+        let meta = tx
+            .prepare_cached(
+                "SELECT id, host, service, domain, country, city, lat, lon, asn, network,
+                        device, maker, port, addrs
+                 FROM hosts WHERE host = ?1",
+            )?
+            .query_row([host], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    HostRate {
+                        host: r.get(1)?,
+                        service: r.get(2)?,
+                        domain: r.get(3)?,
+                        country: r.get(4)?,
+                        city: r.get(5)?,
+                        lat: r.get(6)?,
+                        lon: r.get(7)?,
+                        asn: r.get(8)?,
+                        network: r.get(9)?,
+                        device: r.get(10)?,
+                        maker: r.get(11)?,
+                        port: r.get(12)?,
+                        addrs: addrs(r.get(13)?),
+                        ..HostRate::default()
+                    },
+                ))
+            })
+            .optional()?;
+        let Some((id, meta)) = meta else {
+            return Ok(HostDetail::default());
+        };
+        let bins = if step_ms == 0 {
+            Vec::new()
+        } else {
+            host_bins(&tx, id, from_ms, to_ms, step_ms)?
+        };
+        let days = days_of(&tx, days.0, days.1, Some(id))?;
+        let (all_down, all_up, first_day) = tx
+            .prepare_cached("SELECT SUM(down), SUM(up), MIN(t) FROM day WHERE host = ?1")?
+            .query_row([id], |r| {
+                let n = |i| {
+                    r.get::<_, Option<i64>>(i)
+                        .map(|v| v.unwrap_or(0).unsigned_abs())
+                };
+                Ok((n(0)?, n(1)?, r.get::<_, Option<i64>>(2)?))
+            })?;
+        let mut last_seen = None;
+        for (table, unit) in [("minute", MINUTE_MS), ("hour", HOUR_MS)] {
+            let last: Option<i64> = tx
+                .prepare_cached(&format!("SELECT MAX(t) FROM {table} WHERE host = ?1"))?
+                .query_row([id], |r| r.get(0))?;
+            if let Some(t) = last {
+                last_seen = Some((t.unsigned_abs() + 1) * unit);
+                break;
+            }
+        }
+        let mut stmt = tx.prepare_cached(&format!(
+            "SELECT ip, last FROM host_addr WHERE host = ?1 ORDER BY last DESC, ip
+             LIMIT {HOST_ADDRS}"
+        ))?;
+        let addrs = stmt
+            .query_map([id], |r| {
+                Ok(HostAddr {
+                    ip: r.get(0)?,
+                    last: r.get::<_, i64>(1)?.unsigned_abs(),
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        drop(stmt);
+        let addr_count = tx
+            .prepare_cached("SELECT COUNT(*) FROM host_addr WHERE host = ?1")?
+            .query_row([id], |r| r.get::<_, i64>(0))?
+            .unsigned_abs();
+        let mut stmt = tx.prepare_cached(&format!(
+            "SELECT proto, port, down, up FROM host_port WHERE host = ?1
+             ORDER BY down + up DESC, port LIMIT {HOST_PORTS}"
+        ))?;
+        let ports = stmt
+            .query_map([id], |r| {
+                Ok(HostPort {
+                    proto: r.get(0)?,
+                    port: r.get(1)?,
+                    down: r.get::<_, i64>(2)?.unsigned_abs(),
+                    up: r.get::<_, i64>(3)?.unsigned_abs(),
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        drop(stmt);
+        tx.commit()?;
+        Ok(HostDetail {
+            host: Some(meta),
+            bins,
+            days,
+            all_down,
+            all_up,
+            first_day,
+            last_seen,
+            addrs,
+            addr_count,
+            ports,
+        })
+    }
+}
+
+/// Per-app day totals from `from` to `to`, only host `id`'s when set.
+fn days_of(
+    db: &Connection,
+    from: i64,
+    to: i64,
+    id: Option<i64>,
+) -> rusqlite::Result<Vec<DayUsage>> {
+    let mut stmt = db.prepare_cached(
+        "SELECT t.t, a.path, a.name, SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
+         FROM day t JOIN apps a ON a.id = t.app
+         WHERE t.t BETWEEN ?1 AND ?2 AND (?3 IS NULL OR t.host = ?3)
+         GROUP BY t.t, t.app
+         ORDER BY t.t",
+    )?;
+    let rows = stmt.query_map(params![from, to, id], |r| {
+        let app = app_totals(r, 1)?;
+        Ok((r.get::<_, i64>(0)?, app))
+    })?;
+    let mut days: Vec<DayUsage> = Vec::new();
+    for row in rows {
+        let (day, app) = row?;
+        match days.last_mut() {
+            Some(d) if d.day == day => d.apps.push(app),
+            _ => days.push(DayUsage {
+                day,
+                apps: vec![app],
+            }),
+        }
+    }
+    Ok(days)
+}
+
+/// Host `id`'s traffic per app in `step_ms`-long bins (aligned to the epoch), from the hour
+/// table for whole-hour steps, else minutes. Bins with traffic only, oldest first.
+fn host_bins(
+    db: &Connection,
+    id: i64,
+    from_ms: u64,
+    to_ms: u64,
+    step_ms: u64,
+) -> rusqlite::Result<Vec<Tick>> {
+    let (table, unit) = if step_ms.is_multiple_of(HOUR_MS) {
+        ("hour", HOUR_MS)
+    } else {
+        ("minute", MINUTE_MS)
+    };
+    let mut stmt = db.prepare_cached(&format!(
+        "SELECT (t.t * ?3 / ?4) * ?4 AS b, a.path, a.name,
+                SUM(t.down), SUM(t.up), SUM(t.pdown), SUM(t.pup)
+         FROM {table} t JOIN apps a ON a.id = t.app
+         WHERE t.t BETWEEN ?1 AND ?2 AND t.host = ?5
+         GROUP BY b, t.app
+         ORDER BY b"
+    ))?;
+    let keys = params![
+        key(from_ms, unit),
+        key(to_ms, unit),
+        int(unit),
+        int(step_ms),
+        id
+    ];
+    let rows = stmt.query_map(keys, |r| {
+        let app = app_totals(r, 1)?;
+        Ok((r.get::<_, i64>(0)?.unsigned_abs(), app))
+    })?;
+    let mut bins: Vec<Tick> = Vec::new();
+    for row in rows {
+        let (at, app) = row?;
+        let bin = match bins.last_mut() {
+            Some(b) if b.at == at => b,
+            _ => {
+                bins.push(Tick {
+                    at,
+                    ..Tick::default()
+                });
+                bins.last_mut().expect("just pushed")
+            }
+        };
+        bin.down += app.down;
+        bin.up += app.up;
+        bin.apps.push(app);
+    }
+    Ok(bins)
+}
+
+/// An app's path, name and summed down / up / packets from column `first` on (no hosts).
+fn app_totals(r: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<AppRate> {
+    let n = |i| r.get::<_, i64>(first + i).map(i64::unsigned_abs);
+    Ok(AppRate {
+        path: r.get(first)?,
+        name: r.get(first + 1)?,
+        down: n(2)?,
+        up: n(3)?,
+        packets_down: n(4)?,
+        packets_up: n(5)?,
+        hosts: Vec::new(),
+    })
+}
+
+impl Store {
     /// Per-app totals in `step_ms`-long bins (aligned to the epoch) from `from_ms` to `to_ms`,
     /// read from the hour table when `step_ms` is whole hours, else the minute table. Only the
     /// app at `hosts_of` gets its hosts. Bins with traffic only, oldest first, `at` = bin start.
@@ -470,6 +712,8 @@ pub struct Recorder {
     store: Store,
     /// Minute key and the merged traffic of the minute being collected.
     minute: Option<(i64, u64, Vec<AppRate>)>,
+    /// The minute's addresses and ports.
+    ends: Ends,
     pruned_hour: i64,
 }
 
@@ -479,6 +723,7 @@ impl Recorder {
         Self {
             store,
             minute: None,
+            ends: HashMap::new(),
             pruned_hour: 0,
         }
     }
@@ -498,6 +743,14 @@ impl Recorder {
         let (_, last_at, apps) = self.minute.get_or_insert_with(|| (minute, at, Vec::new()));
         *last_at = at;
         merge(apps, &tick.apps);
+        for e in &tick.ends {
+            let v = self
+                .ends
+                .entry((e.host.clone(), e.ip.clone(), e.proto.clone(), e.port))
+                .or_default();
+            v.0 += e.down;
+            v.1 += e.up;
+        }
         result
     }
 
@@ -509,8 +762,9 @@ impl Recorder {
         let Some((_, at, apps)) = self.minute.take() else {
             return Ok(());
         };
+        let ends = std::mem::take(&mut self.ends);
         if !apps.is_empty() {
-            self.store.add(at, local_offset(), &apps)?;
+            self.store.add(at, local_offset(), &apps, &ends)?;
         }
         let hour = key(at, HOUR_MS);
         if hour != self.pruned_hour {
@@ -526,6 +780,7 @@ impl Recorder {
     /// On any SQLite failure.
     pub fn clear(&mut self) -> rusqlite::Result<()> {
         self.minute = None;
+        self.ends.clear();
         self.store.clear()
     }
 }
@@ -579,6 +834,167 @@ mod tests {
 
     const T0: u64 = 1_795_440_000_000; // 2026-11-23 13:20:00 UTC
     const DAY_MS: u64 = 86_400_000;
+
+    impl Store {
+        fn put(&mut self, at_ms: u64, offset: i64, apps: &[AppRate]) -> rusqlite::Result<()> {
+            self.add(at_ms, offset, apps, &Ends::new())
+        }
+    }
+
+    fn ends(list: &[(&str, &str, &str, u16, u64, u64)]) -> Ends {
+        list.iter()
+            .map(|&(h, ip, proto, port, down, up)| {
+                ((h.into(), ip.into(), proto.into(), port), (down, up))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn usage_and_daily_filter_to_one_host() {
+        let mut s = Store::open_in_memory().unwrap();
+        s.put(
+            T0,
+            0,
+            &[
+                app("a", vec![host("x.com", 100, 0), host("y.com", 5, 0)]),
+                app("b", vec![host("y.com", 7, 0)]),
+            ],
+        )
+        .unwrap();
+        let usage = s
+            .usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0, Some("y.com"))
+            .unwrap();
+        let mut got: Vec<_> = summary(&usage);
+        got.sort();
+        assert_eq!(
+            got,
+            vec![
+                ("A".into(), 5, vec![("y.com".into(), 5, 0)]),
+                ("B".into(), 7, vec![("y.com".into(), 7, 0)]),
+            ]
+        );
+        let today = day_key(T0, 0);
+        let days = s.daily(today, today, Some("x.com")).unwrap();
+        assert_eq!(days[0].apps.len(), 1);
+        assert_eq!(days[0].apps[0].down, 100);
+        assert!(s.daily(today, today, Some("nope.com")).unwrap().is_empty());
+    }
+
+    #[test]
+    fn host_detail_gathers_bins_days_totals_addresses_and_ports() {
+        let mut s = Store::open_in_memory().unwrap();
+        let today = day_key(T0, 0);
+        s.add(
+            T0 - DAY_MS,
+            0,
+            &[app("a", vec![host("x.com", 1000, 10)])],
+            &ends(&[("x.com", "192.0.2.1", "tcp", 443, 1000, 10)]),
+        )
+        .unwrap();
+        s.add(
+            T0,
+            0,
+            &[
+                app("a", vec![host("x.com", 100, 1)]),
+                app("b", vec![host("x.com", 50, 2), host("y.com", 9, 0)]),
+            ],
+            &ends(&[
+                ("x.com", "192.0.2.1", "tcp", 443, 30, 1),
+                ("x.com", "2001:db8::1", "udp", 443, 120, 2),
+                ("y.com", "192.0.2.9", "tcp", 443, 9, 0),
+                ("gone.com", "192.0.2.7", "tcp", 80, 1, 1),
+            ]),
+        )
+        .unwrap();
+        let d = s
+            .host_detail(
+                "x.com",
+                (T0 - HOUR_MS, T0 + MINUTE_MS, 10 * MINUTE_MS),
+                (today - 29, today),
+            )
+            .unwrap();
+        assert_eq!(d.host.as_ref().map(|h| h.host.as_str()), Some("x.com"));
+        assert_eq!(d.bins.len(), 1);
+        let mut apps: Vec<_> = d.bins[0]
+            .apps
+            .iter()
+            .map(|a| (a.name.clone(), a.down))
+            .collect();
+        apps.sort();
+        assert_eq!(apps, [("A".into(), 100), ("B".into(), 50)]);
+        let days: Vec<_> = d
+            .days
+            .iter()
+            .map(|d| (d.day, d.apps.iter().map(|a| a.down).sum::<u64>()))
+            .collect();
+        assert_eq!(days, [(today - 1, 1000), (today, 150)]);
+        assert_eq!((d.all_down, d.all_up), (1150, 13));
+        assert_eq!(d.first_day, Some(today - 1));
+        assert_eq!(d.last_seen, Some(T0 + MINUTE_MS));
+        let ips: Vec<_> = d.addrs.iter().map(|a| a.ip.as_str()).collect();
+        assert_eq!(ips, ["192.0.2.1", "2001:db8::1"]);
+        assert_eq!(d.addrs[0].last, T0);
+        assert_eq!(d.addr_count, 2);
+        assert_eq!(
+            d.ports,
+            [
+                HostPort {
+                    proto: "tcp".into(),
+                    port: 443,
+                    down: 1030,
+                    up: 11
+                },
+                HostPort {
+                    proto: "udp".into(),
+                    port: 443,
+                    down: 120,
+                    up: 2
+                },
+            ]
+        );
+        assert_eq!(
+            s.host_detail("nope.com", (0, 0, 0), (0, 0)).unwrap(),
+            HostDetail::default()
+        );
+    }
+
+    #[test]
+    fn the_recorder_keeps_each_minutes_ends_and_clearing_drops_them() {
+        let mut r = Recorder::new(Store::open_in_memory().unwrap());
+        let end = |down| parcel_ipc::messages::HostEnd {
+            host: "x.com".into(),
+            ip: "192.0.2.1".into(),
+            proto: "udp".into(),
+            port: 443,
+            down,
+            up: 1,
+        };
+        for (s, down) in [(1, 10), (2, 20)] {
+            r.add(&Tick {
+                ends: vec![end(down)],
+                ..tick(T0 + s * 1000, vec![app("a", vec![host("x.com", down, 1)])])
+            })
+            .unwrap();
+        }
+        r.flush().unwrap();
+        let d = r.store.host_detail("x.com", (0, 0, 0), (0, 0)).unwrap();
+        assert_eq!((d.ports[0].down, d.ports[0].up), (30, 2));
+        r.add(&Tick {
+            ends: vec![end(5)],
+            ..tick(T0 + 61_000, vec![app("a", vec![host("x.com", 5, 1)])])
+        })
+        .unwrap();
+        r.clear().unwrap();
+        r.flush().unwrap();
+        for table in ["host_addr", "host_port"] {
+            let n: i64 = r
+                .store
+                .db
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |x| x.get(0))
+                .unwrap();
+            assert_eq!(n, 0, "{table}");
+        }
+    }
 
     fn host(name: &str, down: u64, up: u64) -> HostRate {
         HostRate {
@@ -639,9 +1055,9 @@ mod tests {
     #[test]
     fn minutes_add_into_every_resolution() {
         let mut s = Store::open_in_memory().unwrap();
-        s.add(T0, 0, &[app("a", vec![host("x.com", 100, 10)])])
+        s.put(T0, 0, &[app("a", vec![host("x.com", 100, 10)])])
             .unwrap();
-        s.add(T0 + MINUTE_MS, 0, &[app("a", vec![host("x.com", 50, 5)])])
+        s.put(T0 + MINUTE_MS, 0, &[app("a", vec![host("x.com", 50, 5)])])
             .unwrap();
         for table in ["minute", "hour", "day"] {
             let (rows, down): (i64, i64) =
@@ -659,7 +1075,7 @@ mod tests {
     #[test]
     fn usage_sums_per_app_and_host_busiest_first() {
         let mut s = Store::open_in_memory().unwrap();
-        s.add(
+        s.put(
             T0,
             0,
             &[
@@ -668,10 +1084,10 @@ mod tests {
             ],
         )
         .unwrap();
-        s.add(T0 + MINUTE_MS, 0, &[app("a", vec![host("y.com", 200, 0)])])
+        s.put(T0 + MINUTE_MS, 0, &[app("a", vec![host("y.com", 200, 0)])])
             .unwrap();
         let usage = s
-            .usage(T0 - HOUR_MS, T0 + HOUR_MS, T0 + MINUTE_MS, 0)
+            .usage(T0 - HOUR_MS, T0 + HOUR_MS, T0 + MINUTE_MS, 0, None)
             .unwrap();
         assert_eq!(
             summary(&usage),
@@ -689,31 +1105,34 @@ mod tests {
     #[test]
     fn usage_reads_the_resolution_that_still_covers_the_range() {
         let mut s = Store::open_in_memory().unwrap();
-        s.add(T0, 0, &[app("a", vec![host("x.com", 100, 0)])])
+        s.put(T0, 0, &[app("a", vec![host("x.com", 100, 0)])])
             .unwrap();
         let later = T0 + 2 * DAY_MS;
         s.prune(later).unwrap();
         // Minute rows are gone after 24 h; a 30-day range still finds the hour rows.
         assert!(
-            s.usage(later - HOUR_MS, later, later, 0)
+            s.usage(later - HOUR_MS, later, later, 0, None)
                 .unwrap()
                 .is_empty()
         );
         assert_eq!(
-            s.usage(later - 30 * DAY_MS, later, later, 0).unwrap()[0].down,
+            s.usage(later - 30 * DAY_MS, later, later, 0, None).unwrap()[0].down,
             100
         );
         // Past 30 days only day rows remain.
         let much_later = T0 + 40 * DAY_MS;
         s.prune(much_later).unwrap();
-        assert_eq!(s.usage(0, much_later, much_later, 0).unwrap()[0].down, 100);
+        assert_eq!(
+            s.usage(0, much_later, much_later, 0, None).unwrap()[0].down,
+            100
+        );
     }
 
     #[test]
     fn series_bins_minutes_with_hosts_for_one_app() {
         let mut s = Store::open_in_memory().unwrap();
         // T0 is on a 10-minute boundary; minutes 0 and 9 share a bin, 10 starts the next.
-        s.add(
+        s.put(
             T0,
             0,
             &[
@@ -722,13 +1141,13 @@ mod tests {
             ],
         )
         .unwrap();
-        s.add(
+        s.put(
             T0 + 9 * MINUTE_MS,
             0,
             &[app("a", vec![host("x.com", 1, 0)])],
         )
         .unwrap();
-        s.add(
+        s.put(
             T0 + 10 * MINUTE_MS,
             0,
             &[app("b", vec![host("z.com", 3, 0)])],
@@ -753,7 +1172,7 @@ mod tests {
     #[test]
     fn series_reads_hours_for_whole_hour_steps() {
         let mut s = Store::open_in_memory().unwrap();
-        s.add(T0, 0, &[app("a", vec![host("x.com", 100, 0)])])
+        s.put(T0, 0, &[app("a", vec![host("x.com", 100, 0)])])
             .unwrap();
         let later = T0 + 2 * DAY_MS;
         s.prune(later).unwrap();
@@ -769,19 +1188,19 @@ mod tests {
     fn daily_totals_each_app_per_local_day_in_range() {
         let mut s = Store::open_in_memory().unwrap();
         let today = day_key(T0, 0);
-        s.add(
+        s.put(
             T0,
             0,
             &[app("a", vec![host("x.com", 100, 10), host("y.com", 5, 0)])],
         )
         .unwrap();
-        s.add(T0 + MINUTE_MS, 0, &[app("b", vec![host("x.com", 7, 1)])])
+        s.put(T0 + MINUTE_MS, 0, &[app("b", vec![host("x.com", 7, 1)])])
             .unwrap();
-        s.add(T0 + DAY_MS, 0, &[app("a", vec![host("x.com", 3, 0)])])
+        s.put(T0 + DAY_MS, 0, &[app("a", vec![host("x.com", 3, 0)])])
             .unwrap();
-        s.add(T0 + 5 * DAY_MS, 0, &[app("a", vec![host("x.com", 9, 0)])])
+        s.put(T0 + 5 * DAY_MS, 0, &[app("a", vec![host("x.com", 9, 0)])])
             .unwrap();
-        let days = s.daily(today, today + 1).unwrap();
+        let days = s.daily(today, today + 1, None).unwrap();
         let got: Vec<(i64, Vec<_>)> = days
             .iter()
             .map(|d| {
@@ -810,13 +1229,13 @@ mod tests {
     #[test]
     fn host_metadata_follows_the_latest_minute() {
         let mut s = Store::open_in_memory().unwrap();
-        s.add(T0, 0, &[app("a", vec![host("x.com", 1, 0)])])
+        s.put(T0, 0, &[app("a", vec![host("x.com", 1, 0)])])
             .unwrap();
         let mut renamed = host("x.com", 1, 0);
         renamed.service = Some("X".into());
-        s.add(T0 + MINUTE_MS, 0, &[app("a", vec![renamed])])
+        s.put(T0 + MINUTE_MS, 0, &[app("a", vec![renamed])])
             .unwrap();
-        let usage = s.usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0).unwrap();
+        let usage = s.usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0, None).unwrap();
         assert_eq!(usage[0].hosts[0].service.as_deref(), Some("X"));
         assert_eq!(usage[0].hosts[0].down, 2);
     }
@@ -834,11 +1253,11 @@ mod tests {
     #[test]
     fn lan_devices_keep_their_details_and_last_known_port() {
         let mut s = Store::open_in_memory().unwrap();
-        s.add(T0, 0, &[app("a", vec![lan_host(Some("mDNS"))])])
+        s.put(T0, 0, &[app("a", vec![lan_host(Some("mDNS"))])])
             .unwrap();
-        s.add(T0 + MINUTE_MS, 0, &[app("a", vec![lan_host(None)])])
+        s.put(T0 + MINUTE_MS, 0, &[app("a", vec![lan_host(None)])])
             .unwrap();
-        let usage = s.usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0).unwrap();
+        let usage = s.usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0, None).unwrap();
         assert_eq!(
             usage[0].hosts[0],
             HostRate {
@@ -863,7 +1282,7 @@ mod tests {
         )
         .unwrap();
         let mut s = Store::init(db).unwrap();
-        s.add(T0, 0, &[app("a", vec![lan_host(Some("DNS"))])])
+        s.put(T0, 0, &[app("a", vec![lan_host(Some("DNS"))])])
             .unwrap();
     }
 
@@ -885,7 +1304,7 @@ mod tests {
         assert_eq!(count(&r), 1);
         let usage = r
             .store
-            .usage(T0, T0 + MINUTE_MS, T0 + MINUTE_MS, 0)
+            .usage(T0, T0 + MINUTE_MS, T0 + MINUTE_MS, 0, None)
             .unwrap();
         assert_eq!((usage[0].down, usage[0].up), (600, 60));
         assert_eq!(usage[0].packets_down, 60);
@@ -932,7 +1351,10 @@ mod tests {
         ))
         .unwrap();
         r.flush().unwrap();
-        let usage = r.store.usage(T0, T0 + DAY_MS, T0 + DAY_MS, 0).unwrap();
+        let usage = r
+            .store
+            .usage(T0, T0 + DAY_MS, T0 + DAY_MS, 0, None)
+            .unwrap();
         assert_eq!(
             summary(&usage),
             vec![("C".into(), 5, vec![("z.com".into(), 5, 1)])]
@@ -946,10 +1368,10 @@ mod tests {
         let path = dir.join("parcel.db");
         Store::open(&path)
             .unwrap()
-            .add(T0, 0, &[app("a", vec![host("x.com", 7, 0)])])
+            .put(T0, 0, &[app("a", vec![host("x.com", 7, 0)])])
             .unwrap();
         let read = Store::open_read(&path).unwrap();
-        let down = read.usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0).unwrap()[0].down;
+        let down = read.usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0, None).unwrap()[0].down;
         drop(read);
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(down, 7);
@@ -984,8 +1406,10 @@ mod tests {
         h.city = Some("Brussels".into());
         h.lat = Some(50.85);
         h.lon = Some(4.35);
-        store.add(T0, 0, &[app("a", vec![h])]).unwrap();
-        let usage = store.usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0).unwrap();
+        store.put(T0, 0, &[app("a", vec![h])]).unwrap();
+        let usage = store
+            .usage(T0 - HOUR_MS, T0 + HOUR_MS, T0, 0, None)
+            .unwrap();
         drop(store);
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(

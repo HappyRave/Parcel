@@ -1,6 +1,7 @@
 <script lang="ts">
   import { RANGES, siteIcon, type HostRow, type Range } from "$lib/api";
   import { bytes, count, hostLines } from "$lib/format";
+  import { drawer } from "$lib/host/drawer.svelte";
   import Tile from "./Tile.svelte";
 
   let {
@@ -8,7 +9,8 @@
     app,
     packets,
     range,
-  }: { hosts: HostRow[]; app: string; packets: boolean; range: Range } = $props();
+    onpick,
+  }: { hosts: HostRow[]; app: string; packets: boolean; range: Range; onpick: (host: string) => void } = $props();
 
   /** A 64 × 16 sparkline: the last 60 seconds, or the whole range. */
   function spark(values: number[]): string {
@@ -31,7 +33,20 @@
     {#each hosts as h (h.host)}
       {@const network = h.asn ? `AS${h.asn} ${h.network ?? ""}` : ""}
       {@const lines = hostLines(h)}
-      <div class="hrow">
+      <div
+        class="hrow pick"
+        data-host
+        {@attach (row) => {
+          if (drawer.host === h.host) {
+            row.scrollIntoView({ block: "nearest" });
+          }
+        }}
+        class:sel={drawer.host === h.host}
+        role="button"
+        tabindex="0"
+        onclick={() => onpick(h.host)}
+        onkeydown={(e) => e.key === "Enter" && onpick(h.host)}
+      >
         <Tile label={h.device ?? h.service ?? "?"} color={h.color} icon={siteIcon(h.service)} />
         <div class="svc ell" title={lines.tip}>
           <b class="ell">{lines.title}</b>
@@ -76,6 +91,16 @@
     align-items: center;
     padding: 6px 14px;
     border-bottom: 1px solid var(--rowline);
+  }
+  .pick {
+    cursor: pointer;
+  }
+  .pick:hover {
+    background: color-mix(in srgb, var(--raise) 50%, transparent);
+  }
+  .pick.sel {
+    background: var(--raise);
+    box-shadow: inset 2px 0 0 var(--kraft);
   }
   .hrow.head {
     font-size: 11px;

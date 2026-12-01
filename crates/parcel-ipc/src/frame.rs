@@ -68,7 +68,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::messages::{AppRate, HostRate, ServerMsg, Tick};
+    use crate::messages::{AppRate, HostEnd, HostRate, ServerMsg, Tick};
 
     #[tokio::test]
     async fn frames_round_trip() {
@@ -77,7 +77,7 @@ mod tests {
             at: 1,
             down: 2,
             up: 3,
-            apps: Vec::new(),
+            ..Tick::default()
         });
         write(&mut a, &tick).await.unwrap();
         write(&mut a, &tick).await.unwrap();
@@ -145,11 +145,19 @@ mod tests {
                     packets_up: 1,
                 }],
             }],
+            ends: vec![HostEnd {
+                host: "cdn.x.com".into(),
+                ip: "192.0.2.1".into(),
+                proto: "udp".into(),
+                port: 443,
+                down: 2,
+                up: 3,
+            }],
         }))
         .unwrap();
         assert_eq!(
             json,
-            r#"{"kind":"tick","at":1,"down":2,"up":3,"apps":[{"path":"C:\\a.exe","name":"A","down":2,"up":3,"packetsDown":1,"packetsUp":1,"hosts":[{"host":"cdn.x.com","service":"X","domain":"x.com","country":"US","city":null,"lat":null,"lon":null,"asn":13414,"network":"X Corp.","device":null,"maker":null,"port":"HTTPS","addrs":["192.0.2.1"],"down":2,"up":3,"packetsDown":1,"packetsUp":1}]}]}"#
+            r#"{"kind":"tick","at":1,"down":2,"up":3,"apps":[{"path":"C:\\a.exe","name":"A","down":2,"up":3,"packetsDown":1,"packetsUp":1,"hosts":[{"host":"cdn.x.com","service":"X","domain":"x.com","country":"US","city":null,"lat":null,"lon":null,"asn":13414,"network":"X Corp.","device":null,"maker":null,"port":"HTTPS","addrs":["192.0.2.1"],"down":2,"up":3,"packetsDown":1,"packetsUp":1}]}],"ends":[{"host":"cdn.x.com","ip":"192.0.2.1","proto":"udp","port":443,"down":2,"up":3}]}"#
         );
     }
 }

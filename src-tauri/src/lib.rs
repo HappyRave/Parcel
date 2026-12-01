@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 use parcel_ipc::frame::Error;
-use parcel_ipc::messages::{AppRate, Capture, Reply, Request, Status};
+use parcel_ipc::messages::{AppRate, Capture, HostDetail, Reply, Request, Status};
 use parcel_ipc::pipe::{Connection, PIPE_NAME, Requester};
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
@@ -15,6 +15,7 @@ use crate::app_stats::{AppStats, ProcessMonitor};
 use crate::flow::{FlowDir, FlowGroup, FlowPick, FlowView};
 use crate::history::HistoryView;
 use crate::home::HomeLocation;
+use crate::host::{HostView, Scope};
 use crate::live::{Live, Range, local_midnight, merge_usage};
 use crate::map::MapView;
 use crate::settings::Settings;
@@ -25,6 +26,7 @@ mod elevate;
 mod flow;
 mod history;
 mod home;
+mod host;
 mod icons;
 mod live;
 mod map;
@@ -67,14 +69,20 @@ fn requester(link: &Link) -> Result<Requester, String> {
         .ok_or_else(|| "the service isn't connected".to_owned())
 }
 
-/// The History tab's bars over the last `days` local days, or every recorded day when `None`.
+/// The History tab's bars over the last `days` local days, or every recorded day when `None`;
+/// only `host`'s traffic when set.
 #[tauri::command]
-async fn history(link: State<'_, Link>, days: Option<i64>) -> Result<HistoryView, String> {
+async fn history(
+    link: State<'_, Link>,
+    days: Option<i64>,
+    host: Option<String>,
+) -> Result<HistoryView, String> {
     let today = history::day_of(now_millis(), local_offset());
     let from = days.map(|d| today - d + 1);
     let request = Request::Daily {
         from: from.unwrap_or(i64::MIN),
         to: today,
+        host,
     };
     match requester(&link)?.request(request).await {
         Ok(Reply::Daily { days }) => Ok(history::view(&days, from, today)),
@@ -84,16 +92,85 @@ async fn history(link: State<'_, Link>, days: Option<i64>) -> Result<HistoryView
     }
 }
 
-/// History totals per app and host over local days `from` to `to` (both included), busiest first.
+/// History totals per app and host over local days `from` to `to` (both included), busiest
+/// first; only `host`'s traffic when set.
 #[tauri::command]
-async fn usage(link: State<'_, Link>, from: i64, to: i64) -> Result<Vec<AppRate>, String> {
+async fn usage(
+    link: State<'_, Link>,
+    from: i64,
+    to: i64,
+    host: Option<String>,
+) -> Result<Vec<AppRate>, String> {
     let (from, to) = history::day_span(from, to, local_offset());
-    match requester(&link)?.request(Request::Usage { from, to }).await {
+    match requester(&link)?
+        .request(Request::Usage { from, to, host })
+        .await
+    {
         Ok(Reply::Usage { apps }) => Ok(apps),
         Ok(Reply::Error { message }) => Err(message),
         Ok(other) => Err(format!("unexpected reply {other:?}")),
         Err(e) => Err(e.to_string()),
     }
+}
+
+/// The last host-detail answer from history; it holds for the rest of its minute.
+#[derive(Default)]
+struct HostCache(Mutex<Option<(Request, HostDetail)>>);
+
+/// The R10 host drawer for `host` over `scope`.
+#[tauri::command]
+async fn host_detail(app: AppHandle, host: String, scope: Scope) -> Result<HostView, String> {
+    let now = now_millis();
+    let offset = local_offset();
+    let today = history::day_of(now, offset);
+    let as_of = host::as_of(now);
+    let request = host::request(&host, scope, as_of, today);
+    let cached = app
+        .state::<HostCache>()
+        .0
+        .lock()
+        .expect("host cache lock")
+        .as_ref()
+        .filter(|(r, _)| *r == request)
+        .map(|(_, d)| d.clone());
+    let stored = match cached {
+        Some(d) => d,
+        None => {
+            let link = app.state::<Link>();
+            let d = match requester(&link)?.request(request.clone()).await {
+                Ok(Reply::HostDetail(d)) => *d,
+                Ok(Reply::Error { message }) => return Err(message),
+                Ok(other) => return Err(format!("unexpected reply {other:?}")),
+                Err(e) => return Err(e.to_string()),
+            };
+            *app.state::<HostCache>().0.lock().expect("host cache lock") =
+                Some((request, d.clone()));
+            d
+        }
+    };
+    let link = app.state::<Link>();
+    let live = link.live.lock().expect("live lock");
+    let ticks = host::narrow(live.ticks(), &host);
+    let colors: HashMap<String, Option<u8>> = live
+        .view()
+        .apps
+        .into_iter()
+        .map(|a| (a.path, a.color))
+        .collect();
+    drop(live);
+    Ok(host::build(
+        &host,
+        &host::Inputs {
+            scope,
+            stored: &stored,
+            as_of,
+            live: &ticks,
+            colors: &colors,
+            now,
+            offset,
+            today,
+        },
+    ))
 }
 
 async fn ask_status(requester: &Requester, request: Request) -> Result<Status, String> {
@@ -164,7 +241,12 @@ pub(crate) async fn range_apps(app: &AppHandle, range: Range) -> Result<Vec<AppR
     let from = now.saturating_sub(span);
     let as_of = now / 60_000 * 60_000;
     let requester = requester(&link)?;
-    let mut apps = match requester.request(Request::Usage { from, to: now }).await {
+    let request = Request::Usage {
+        from,
+        to: now,
+        host: None,
+    };
+    let mut apps = match requester.request(request).await {
         Ok(Reply::Usage { apps }) => apps,
         Ok(Reply::Error { message }) => return Err(message),
         Ok(other) => return Err(format!("unexpected reply {other:?}")),
@@ -459,7 +541,12 @@ async fn refresh_today(app: &AppHandle, requester: &Requester) -> Result<(), Err
     // History holds whole minutes; ticks after the minute's start are added live.
     let as_of = now / 60_000 * 60_000;
     let from = local_midnight(now, local_offset());
-    match requester.request(Request::Usage { from, to: now }).await? {
+    let request = Request::Usage {
+        from,
+        to: now,
+        host: None,
+    };
+    match requester.request(request).await? {
         Reply::Usage { apps } => {
             let down = apps.iter().map(|a| a.down).sum();
             let up = apps.iter().map(|a| a.up).sum();
@@ -576,6 +663,7 @@ pub fn run() {
             });
         })
         .manage(IconCache::default())
+        .manage(HostCache::default())
         .manage(updater::PendingUpdate::default())
         .manage(Monitor(Mutex::new(ProcessMonitor::new(std::process::id()))))
         .manage(Link {
@@ -614,6 +702,7 @@ pub fn run() {
             service_state,
             history,
             usage,
+            host_detail,
             select_app,
             set_range,
             map_view,
