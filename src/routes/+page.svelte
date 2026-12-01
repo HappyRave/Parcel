@@ -126,7 +126,7 @@
   {:else if tab === "Live"}
     {#if live}
       <Kpis kpis={live.kpis} />
-      <LiveGraph graph={live.graph} range={live.range} />
+      <LiveGraph graph={live.graph} range={live.range} end={live.end} paused={live.paused} />
       <div class="lower">
         <AppList apps={live.apps} selected={live.selected} range={live.range} onpick={(path) => selectApp(path)} />
         <HostTable

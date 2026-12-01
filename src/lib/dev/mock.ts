@@ -206,6 +206,10 @@ export function installMock() {
     return { d: Math.min(1, level * 0.6 + burst) * 5_000_000, u: (0.05 + rnd() * 0.12) * 900_000 };
   };
   const series = Array.from({ length: WINDOW }, next);
+  // Seconds that left the window, so 5m can be dragged back up to an hour (like the Rust side).
+  const past: typeof series = Array.from({ length: 900 }, next);
+  let pan: number | null = null;
+  const newest = () => Math.floor(Date.now() / 1000) * 1000;
   // Slot ms and count per range, as the Rust side bins them; longer ranges are fixed fakes.
   const BINS: Record<Range, [number, number]> = {
     "5m": [1000, WINDOW],
@@ -219,8 +223,11 @@ export function installMock() {
 
   const view = (): LiveView => {
     const [step, slots] = BINS[range];
-    const series = range === "5m" ? long : long.slice(0, slots);
-    const at = Math.floor(Date.now() / step) * step;
+    const back = range === "5m" && pan !== null ? Math.min(past.length, Math.round((newest() - pan) / 1000)) : 0;
+    const held = [...past, ...long];
+    const series = range === "5m" ? held.slice(held.length - back - WINDOW, held.length - back) : long.slice(0, slots);
+    const end = pan ?? newest();
+    const at = Math.floor(end / step) * step;
     const wobble = (k: number, i: number) => 1 + 0.35 * Math.sin(i / 9 + k * 2);
     const per = APPS.map((a, k) => ({
       down: series.map((s, i) => s.d * a.down * wobble(k, i)),
@@ -255,6 +262,8 @@ export function installMock() {
     const last = series[series.length - 1];
     return {
       range,
+      end,
+      paused: pan !== null,
       kpis: {
         down: Math.round(last.d),
         up: Math.round(last.u),
@@ -309,7 +318,13 @@ export function installMock() {
     },
     set_range: ({ range: r }) => {
       range = r;
+      pan = null;
       long = r === "5m" ? series : Array.from({ length: BINS[r][1] }, next);
+      void emit("live", view());
+    },
+    pan_live: ({ at }) => {
+      const now = newest();
+      pan = at === null || at > now ? null : Math.max(at, now - (range === "5m" ? past.length * 1000 : 0));
       void emit("live", view());
     },
     map_view: ({ range: r, appFilter }) => mockMapView(r, appFilter, settings.home, series),
@@ -406,7 +421,10 @@ export function installMock() {
     (path) => MOCK_ICONS[path] ?? "mock-missing:";
 
   setInterval(() => {
-    series.shift();
+    past.push(series.shift()!);
+    if (past.length > 3600 - WINDOW) {
+      past.shift();
+    }
     series.push(next());
     void emit("live", view());
     void emit("tray", mockTrayView(series));

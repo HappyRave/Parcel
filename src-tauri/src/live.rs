@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 
 /// Seconds in the Live window (graph, app and host totals).
 pub const WINDOW: usize = 300;
+/// Seconds of ticks kept so the 5m graph can be dragged back (the owner picked "Keep 1 h").
+const HELD: usize = 3600;
 const MINUTE_MS: u64 = 60_000;
 
 /// What the Live tab spans: the last 5 minutes from live ticks, or a longer range from history
@@ -33,6 +35,15 @@ impl Range {
             Self::Month => (240 * MINUTE_MS, 180),
         }
     }
+
+    /// How far back history keeps this range's resolution: minute rows 24 h, hour rows 30 days.
+    fn kept(self) -> u64 {
+        match self {
+            Self::Minutes5 => 0,
+            Self::Hour | Self::Day => 24 * 60 * MINUTE_MS,
+            Self::Month => 30 * 24 * 60 * MINUTE_MS,
+        }
+    }
 }
 /// Apps with their own band in the graph; the rest fold into "other" (decided 2026-11-23).
 const BANDS: usize = 4;
@@ -46,6 +57,10 @@ const PALETTE: u64 = 10;
 #[serde(rename_all = "camelCase")]
 pub struct LiveView {
     pub range: Range,
+    /// When the graph ends, ms since the epoch: the newest tick, or where it was dragged to.
+    pub end: u64,
+    /// Held at `end` instead of following the newest tick.
+    pub paused: bool,
     pub kpis: Kpis,
     pub graph: Graph,
     /// Busiest first, over the window.
@@ -220,11 +235,13 @@ pub(crate) fn exe_of(path: &str) -> String {
     path.rsplit('\\').next().unwrap_or_default().to_owned()
 }
 
-/// The last `WINDOW` seconds of ticks and what the user picked.
+/// The last `HELD` seconds of ticks and what the user picked.
 #[derive(Default)]
 pub struct Live {
     ticks: VecDeque<Tick>,
     selected: Option<String>,
+    /// Where the paused graph ends; `None` follows the newest tick.
+    pan: Option<u64>,
     npcap: bool,
     /// Today's totals from history, complete up to `today_as_of`.
     today: (u64, u64),
@@ -245,6 +262,7 @@ impl Live {
         self.today_as_of = 0;
         self.history.clear();
         self.history_as_of = 0;
+        self.pan = None;
     }
 
     #[must_use]
@@ -252,16 +270,45 @@ impl Live {
         self.range
     }
 
-    /// Switches range; its history arrives through `set_history`.
+    /// Where the paused graph ends; `None` while it follows the newest tick.
+    #[must_use]
+    pub fn pan(&self) -> Option<u64> {
+        self.pan
+    }
+
+    /// Switches range, following the newest tick again; its history arrives through `set_history`.
     pub fn set_range(&mut self, range: Range) {
         self.range = range;
+        self.pan = None;
         self.history.clear();
         self.history_as_of = 0;
     }
 
-    /// History bins for `range`, complete up to `as_of`; dropped when the range has changed since.
-    pub fn set_history(&mut self, range: Range, bins: Vec<Tick>, as_of: u64) {
-        if range != self.range {
+    /// Holds the graph so it ends at `at`, kept within what the range can show; past the newest
+    /// tick (or `None`) it follows the newest tick again.
+    pub fn set_pan(&mut self, at: Option<u64>) {
+        let (Some(at), Some(newest)) = (at, self.ticks.back().map(|t| t.at)) else {
+            self.pan = None;
+            return;
+        };
+        if at > newest {
+            self.pan = None;
+            return;
+        }
+        let (step, slots) = self.range.bins();
+        let span = (slots as u64 - 1) * step;
+        let oldest = if self.range == Range::Minutes5 {
+            self.ticks.front().map_or(newest, |t| t.at)
+        } else {
+            newest.saturating_sub(self.range.kept())
+        };
+        self.pan = Some(at.max(oldest + span).min(newest));
+    }
+
+    /// History bins for `range` ending at `pan`, complete up to `as_of`; dropped when the range or
+    /// the pan has changed since.
+    pub fn set_history(&mut self, range: Range, pan: Option<u64>, bins: Vec<Tick>, as_of: u64) {
+        if range != self.range || pan != self.pan {
             return;
         }
         self.history = bins;
@@ -326,7 +373,9 @@ impl Live {
 
     /// The live window's ticks, oldest first.
     pub fn ticks(&self) -> impl Iterator<Item = &Tick> {
-        self.ticks.iter()
+        self.ticks
+            .iter()
+            .skip(self.ticks.len().saturating_sub(WINDOW))
     }
 
     /// Merged app/host totals from live ticks newer than `as_of`.
@@ -353,7 +402,7 @@ impl Live {
         if self.ticks.back().is_some_and(|t| t.at >= tick.at) {
             return;
         }
-        if self.ticks.len() == WINDOW {
+        if self.ticks.len() == HELD {
             self.ticks.pop_front();
         }
         self.ticks.push_back(tick);
@@ -377,6 +426,7 @@ impl Live {
                 ..LiveView::default()
             };
         };
+        let end = self.pan.unwrap_or(last.at);
         let (step, slots) = self.range.bins();
         let span = (slots as u64 - 1) * step;
         let slot = |at: u64, start: u64| {
@@ -386,7 +436,7 @@ impl Live {
         };
         let mut items: Vec<(usize, &Tick)> = Vec::new();
         let start = if self.range == Range::Minutes5 {
-            let start = last.at.saturating_sub(span);
+            let start = end.saturating_sub(span);
             items.extend(
                 self.ticks
                     .iter()
@@ -396,7 +446,7 @@ impl Live {
         } else {
             // A tick stamped at a bin's start covers the second before it (like the recorder).
             let bin = |at: u64| at.saturating_sub(1) / step * step;
-            let start = bin(last.at).saturating_sub(span);
+            let start = bin(end).saturating_sub(span);
             items.extend(
                 self.history
                     .iter()
@@ -470,6 +520,8 @@ impl Live {
             .unwrap_or_default();
         LiveView {
             range: self.range,
+            end,
+            paused: self.pan.is_some(),
             kpis: self.kpis(last),
             graph,
             apps,
@@ -832,10 +884,11 @@ mod tests {
 
     #[test]
     fn the_window_keeps_five_minutes() {
-        let l = live((0..400).map(|s| tick(T + s * 1000, vec![])).collect());
-        assert_eq!(l.ticks.len(), WINDOW);
+        let l = live((0..4000).map(|s| tick(T + s * 1000, vec![])).collect());
+        assert_eq!(l.ticks.len(), HELD);
+        assert_eq!(l.ticks().count(), WINDOW);
         let g = l.view().graph;
-        assert_eq!(g.start, T + 100_000);
+        assert_eq!(g.start, T + 3_700_000);
         assert_eq!(g.down.len(), WINDOW);
     }
 
@@ -985,7 +1038,7 @@ mod tests {
         ]);
         l.set_range(Range::Hour);
         let bin = tick(T - MINUTE_MS, vec![app(r"C:\a.exe", vec![host("x", 6000)])]);
-        l.set_history(Range::Hour, vec![bin], as_of);
+        l.set_history(Range::Hour, None, vec![bin], as_of);
         let v = l.view();
         assert_eq!(v.range, Range::Hour);
         let g = &v.graph;
@@ -1011,6 +1064,7 @@ mod tests {
         l.set_range(Range::Day);
         l.set_history(
             Range::Hour,
+            None,
             vec![tick(T - MINUTE_MS, vec![app(r"C:\a.exe", vec![])])],
             T,
         );
@@ -1020,13 +1074,73 @@ mod tests {
     }
 
     #[test]
+    fn history_for_an_old_pan_is_dropped() {
+        let mut l = live(vec![tick(T, vec![])]);
+        l.set_range(Range::Hour);
+        l.set_pan(Some(T - 3_600_000));
+        let bins = vec![tick(T - 2 * 3_600_000, vec![app(r"C:\a.exe", vec![])])];
+        l.set_history(Range::Hour, None, bins.clone(), T);
+        assert!(l.history.is_empty());
+        l.set_history(Range::Hour, l.pan(), bins, T);
+        assert_eq!(l.history.len(), 1);
+    }
+
+    #[test]
+    fn a_paused_five_minutes_holds_while_ticks_arrive() {
+        let mut l = live((0..1000).map(|s| tick(T + s * 1000, vec![])).collect());
+        let newest = T + 999_000;
+        l.set_pan(Some(newest - 200_000));
+        l.push(tick(
+            newest + 1000,
+            vec![app(r"C:\a.exe", vec![host("x", 5)])],
+        ));
+        let v = l.view();
+        assert!(v.paused);
+        assert_eq!(v.end, newest - 200_000);
+        assert_eq!(v.graph.start, newest - 200_000 - 299_000);
+        assert!(v.apps.is_empty(), "the new tick is past the paused window");
+        assert_eq!(v.kpis.down, 5, "KPIs stay live");
+    }
+
+    #[test]
+    fn panning_stops_at_the_oldest_held_second_and_resyncs_past_the_newest() {
+        let mut l = live((0..1000).map(|s| tick(T + s * 1000, vec![])).collect());
+        l.set_pan(Some(0));
+        assert_eq!(l.pan(), Some(T + 299_000));
+        l.set_pan(Some(T + 999_000));
+        assert_eq!(
+            l.pan(),
+            Some(T + 999_000),
+            "a click on the live graph pauses it"
+        );
+        l.set_pan(Some(T + 999_001));
+        assert_eq!(l.pan(), None);
+        l.set_pan(Some(T));
+        l.set_range(Range::Hour);
+        assert_eq!(l.pan(), None, "a range switch follows live again");
+    }
+
+    #[test]
+    fn long_ranges_pan_within_what_history_keeps() {
+        let newest = 40 * 24 * 3_600_000;
+        let mut l = live(vec![tick(newest, vec![])]);
+        l.set_range(Range::Hour);
+        l.set_pan(Some(0));
+        assert_eq!(l.pan(), Some(newest - 24 * 3_600_000 + 59 * MINUTE_MS));
+        let v = l.view();
+        assert!(v.paused);
+        // A tick stamped on a bin's start belongs to the bin before (like the recorder).
+        assert_eq!(v.graph.start, newest - 24 * 3_600_000 - MINUTE_MS);
+    }
+
+    #[test]
     fn long_range_sparklines_span_the_range() {
         let mut l = live(vec![tick(T, vec![])]);
         l.set_range(Range::Month);
         let (step, slots) = Range::Month.bins();
         let start = (T - 1) / step * step - (slots as u64 - 1) * step;
         let first = tick(start, vec![app(r"C:\a.exe", vec![host("x", 144_000)])]);
-        l.set_history(Range::Month, vec![first], T);
+        l.set_history(Range::Month, None, vec![first], T);
         let v = l.view();
         assert_eq!(v.hosts[0].spark[0], 144_000 + 14_400);
         assert_eq!(v.graph.down[0], 10, "4 h of bytes as a rate");

@@ -59,6 +59,10 @@ export const RANGES: Record<Range, { last: string; span: string; spark: string; 
 /** Everything the Live tab draws, sent by the Rust side every second. */
 export interface LiveView {
   range: Range;
+  /** When the graph ends, ms since the epoch: the newest second, or where it was dragged to. */
+  end: number;
+  /** Held at `end` instead of following the newest second. */
+  paused: boolean;
   kpis: Kpis;
   graph: Graph;
   /** Busiest first, over the range. */
@@ -481,6 +485,7 @@ export interface Commands {
   host_detail: (args: { host: string; scope: HostScope }) => HostView;
   select_app: (args: { path: string | null }) => void;
   set_range: (args: { range: Range }) => void;
+  pan_live: (args: { at: number | null }) => void;
   map_view: (args: { range: Range; appFilter: string | null }) => MapView;
   flow_view: (args: { range: Range; group: FlowGroup; dir: FlowDir; pick: FlowPick | null }) => FlowView;
   home_presets: () => HomeLocation[];
@@ -531,6 +536,9 @@ export const selectApp = (path: string | null) => invoke<void>("select_app", { p
 
 /** Switches what the Live tab spans; the next `live` view follows. */
 export const setRange = (range: Range) => invoke<void>("set_range", { range });
+
+/** Holds the Live tab so its graph ends at `at` (ms); null, or past the newest second, follows live. */
+export const panLive = (at: number | null) => invoke<void>("pan_live", { at });
 
 /** Aggregated routes and country breakdown for the Map tab. */
 export const mapView = (range: Range, appFilter: string | null) =>

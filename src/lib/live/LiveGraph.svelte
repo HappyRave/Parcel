@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { paint, RANGES, setRange, type Graph, type Range } from "$lib/api";
+  import { paint, panLive, RANGES, setRange, type Graph, type Range } from "$lib/api";
   import { clock, dayLabel, rate } from "$lib/format";
   import { change, settings } from "$lib/settings.svelte";
   import { basis, blur, bucket, fraction, stackScale } from "./curve";
 
-  let { graph, range }: { graph: Graph; range: Range } = $props();
+  let { graph, range, end, paused }: { graph: Graph; range: Range; end: number; paused: boolean } = $props();
 
   // R2 / R3 H3: download above the line; upload below on its own, shorter, paler scale.
   const H = 220;
@@ -94,11 +94,53 @@
   const twoDown = $derived(basis(xs, totals(bandsDown).map((v) => yDown(v))));
   const twoUp = $derived(basis(xs, totals(bandsUp).map((v) => yUp(v))));
 
-  function move(e: MouseEvent) {
+  // Drag pans (past the newest second it follows live again); a click without a drag pauses.
+  let drag = $state<{ x: number; at: number; moved: boolean } | null>(null);
+  let target = 0;
+  let frame = 0;
+  function panTo(at: number) {
+    target = Math.round(at);
+    frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      void panLive(target);
+    });
+  }
+
+  function press(e: PointerEvent) {
+    if (e.button !== 0) {
+      return;
+    }
+    (e.currentTarget as SVGElement).setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, at: end, moved: false };
+  }
+
+  function release() {
+    if (drag && !drag.moved && !paused) {
+      void panLive(end);
+    }
+    drag = null;
+  }
+
+  function move(e: PointerEvent) {
+    if (drag) {
+      const dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) < 4) {
+        return;
+      }
+      drag.moved = true;
+      hover = null;
+      panTo(drag.at - (dx / width) * n * graph.step);
+      return;
+    }
     const r = (e.currentTarget as SVGElement).getBoundingClientRect();
     const i = Math.round(((e.clientX - r.left) / r.width) * (n - 1));
     hover = Math.max(0, Math.min(n - 1, i));
   }
+
+  /** Axis labels: "-5m … now" while live, clock times while paused. */
+  const labels = $derived(
+    paused ? ticks.map((_, i) => when(graph.start + (i / (ticks.length - 1)) * (n - 1) * graph.step)) : ticks,
+  );
 
   const tipX = $derived(hover === null ? 0 : Math.min(x(hover) + 8, width - 240));
 </script>
@@ -130,8 +172,12 @@
       height={H}
       role="img"
       aria-label="Traffic over {RANGES[range].span}"
-      onmousemove={move}
-      onmouseleave={() => (hover = null)}
+      class:dragging={drag?.moved}
+      onpointerdown={press}
+      onpointermove={move}
+      onpointerup={release}
+      onpointercancel={() => (drag = null)}
+      onpointerleave={() => (hover = null)}
     >
       {#each [0.5, 1] as f (f)}
         <line x1="0" x2={width} y1={MID - f * D_EXT} y2={MID - f * D_EXT} class="grid" />
@@ -152,13 +198,18 @@
       <line x1="0" x2={width} y1={MID} y2={MID} class="axis" />
       <text x="6" y={MID - D_EXT + 10} class="lbl">▲ {rate(downMax)}{log ? " · log" : ""}</text>
       <text x="6" y={MID + U_EXT - 2} class="lbl">▼ {rate(upMax)}</text>
-      {#each ticks as t, i (t)}
-        <text x={(i / (ticks.length - 1)) * (width - 40) + 6} y={H - 5} class="tick">{t}</text>
+      {#each labels as t, i (i)}
+        <text x={(i / (labels.length - 1)) * (width - 40) + 6} y={H - 5} class="tick">{t}</text>
       {/each}
       {#if hover !== null}
         <line x1={x(hover)} x2={x(hover)} y1="24" y2={H - FOOT} class="cursor" />
       {/if}
     </svg>
+    {#if paused}
+      <button class="resync" style:height="{H - FOOT}px" onclick={() => panLive(null)} title="Back to live">
+        <span>live</span><b>▸</b>
+      </button>
+    {/if}
   {/if}
   {#if hover !== null}
     <div class="tip" style:left="{tipX}px">
@@ -188,6 +239,37 @@
   }
   svg {
     display: block;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  svg.dragging {
+    cursor: grabbing;
+  }
+  .resync {
+    position: absolute;
+    top: 28px;
+    right: 0;
+    width: 46px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: 0;
+    border-left: 1px dashed var(--kraft);
+    background: linear-gradient(to right, transparent, var(--panel) 70%);
+    color: var(--kraft);
+    font: 10px var(--mono);
+    cursor: pointer;
+  }
+  .resync b {
+    font-size: 16px;
+    line-height: 1;
+    transition: transform 0.15s;
+  }
+  .resync:hover b {
+    transform: translateX(3px);
   }
   .legend {
     position: absolute;

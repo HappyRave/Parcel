@@ -348,6 +348,21 @@ fn set_range(app: AppHandle, range: Range) {
     spawn_refresh_range(app);
 }
 
+/// Holds the Live tab at `at` (ms), or follows the newest second again (`None`, or past it).
+#[tauri::command]
+fn pan_live(app: AppHandle, at: Option<u64>) {
+    let long = {
+        let link = app.state::<Link>();
+        let mut live = link.live.lock().expect("live lock");
+        live.set_pan(at);
+        live.range() != Range::Minutes5
+    };
+    emit_live(&app);
+    if long {
+        spawn_refresh_range(app);
+    }
+}
+
 fn spawn_refresh_range(app: AppHandle) {
     let Ok(requester) = requester(&app.state::<Link>()) else {
         return;
@@ -363,21 +378,23 @@ fn spawn_refresh_range(app: AppHandle) {
 /// sends the view. Asks twice when the listed app changes with the history (no pick: the busiest).
 async fn refresh_range(app: &AppHandle, requester: &Requester) -> Result<(), Error> {
     for _ in 0..2 {
-        let (range, listed) = {
+        let (range, pan, listed) = {
             let link = app.state::<Link>();
             let live = link.live.lock().expect("live lock");
-            (live.range(), live.view().selected)
+            (live.range(), live.pan(), live.view().selected)
         };
         if range == Range::Minutes5 {
             return Ok(());
         }
         let (step, slots) = range.bins();
         let now = now_millis();
-        let as_of = now / 60_000 * 60_000;
-        let from = (now / step * step).saturating_sub((slots as u64 - 1) * step);
+        let end = pan.unwrap_or(now);
+        let from = (end / step * step).saturating_sub((slots as u64 - 1) * step);
+        let to = pan.map_or(now, |_| from + slots as u64 * step);
+        let as_of = (now / 60_000 * 60_000).min(to);
         let request = Request::Series {
             from,
-            to: now,
+            to,
             step,
             hosts_of: listed.clone(),
         };
@@ -385,7 +402,7 @@ async fn refresh_range(app: &AppHandle, requester: &Requester) -> Result<(), Err
             Reply::Series { bins } => {
                 let link = app.state::<Link>();
                 let mut live = link.live.lock().expect("live lock");
-                live.set_history(range, bins, as_of);
+                live.set_history(range, pan, bins, as_of);
                 if live.view().selected == listed {
                     break;
                 }
@@ -719,6 +736,7 @@ pub fn run() {
             host_detail,
             select_app,
             set_range,
+            pan_live,
             map_view,
             flow_view,
             home_presets,

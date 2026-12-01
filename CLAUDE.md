@@ -63,7 +63,13 @@ B/s, the open bin over the seconds it has run. `Request::Series { from, to, step
 → `Store::series` (minute table, hour table for whole-hour steps) gives per-app bins, hosts
 only for the listed app; live ticks after the last recorded minute are added on top. The app
 refetches 2 s past each minute (with "today"), on a range change and on an app pick. Host
-sparklines span the range in 60 cells.
+sparklines span the range in 60 cells. Dragging the graph pans it (built 2026-12-02, the owner's
+spec): a click pauses it, a "live ▸" strip on the right or a drag past the newest second follows
+live again; while paused it holds still and the apps and hosts follow it (the owner picked "Follow
+the window"), the KPIs stay live. `pan_live { at }` → `Live::set_pan`, clamped to what the range
+can show: the app keeps 1 h of seconds for 5m (the owner picked "Keep 1 h"), 1h / 24h reach back
+24 h (minute rows), 30d 30 days (hour rows), so 24h and 30d can pause but not pan. A range switch
+follows live again.
 
 History (Y1, built 2026-11-30): `Request::Daily { from, to }` (local day keys) → `Store::daily`,
 per-app totals per day from the `day` table. `src-tauri/src/history.rs` builds the `HistoryView`
