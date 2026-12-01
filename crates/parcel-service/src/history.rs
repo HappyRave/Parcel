@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use parcel_core::event::now_millis;
 use parcel_core::store::{Store, local_offset};
-use parcel_ipc::messages::{Reply, Request, Status};
+use parcel_ipc::messages::{Reply, Request, Status, Storage};
 use parcel_ipc::pipe::Handler;
 
 use crate::dbip::GeoState;
@@ -15,8 +15,9 @@ use crate::npcap_fetch::NpcapFetcher;
 /// How long a clear waits for the engine thread, which takes it between ticks.
 const CLEAR_TIMEOUT: Duration = Duration::from_secs(20);
 
-/// A request to the engine thread to clear history; it answers on the enclosed sender.
-pub type ClearRequest = Sender<Result<(), String>>;
+/// A request to the engine thread to delete history from before a local day (all when `None`);
+/// it answers on the enclosed sender.
+pub type ClearRequest = (Option<i64>, Sender<Result<(), String>>);
 
 /// Answers the app's requests: history from a read-only connection beside the recorder's,
 /// the settings sheet's status, DB-IP checks, clearing history, site icons and the Npcap
@@ -34,6 +35,7 @@ pub fn handler(
 ) -> rusqlite::Result<Handler> {
     let store = Mutex::new(Store::open_read(db)?);
     let db = db.to_owned();
+    let db_path = db.clone();
     let fetcher = npcap.clone();
     let status = move || {
         let geo = geo.lock().expect("geo state lock").clone();
@@ -120,9 +122,24 @@ pub fn handler(
             }
             reply
         }
-        Request::ClearHistory => match clear_history(&clear) {
+        Request::Storage => {
+            let read = store.lock().expect("history store lock").storage();
+            read.map_or_else(
+                |e| {
+                    tracing::error!("storage query failed: {e}");
+                    error(e)
+                },
+                |s| {
+                    Reply::Storage(Storage {
+                        bytes: size_on_disk(&db_path),
+                        ..s
+                    })
+                },
+            )
+        }
+        Request::ClearHistory { before } => match clear_history(&clear, before) {
             Ok(()) => {
-                tracing::info!("history cleared");
+                tracing::info!("history cleared (before day {before:?})");
                 status()
             }
             Err(e) => {
@@ -140,10 +157,10 @@ pub fn handler(
     }))
 }
 
-fn clear_history(clear: &Sender<ClearRequest>) -> Result<(), String> {
+fn clear_history(clear: &Sender<ClearRequest>, before: Option<i64>) -> Result<(), String> {
     let (done, wait) = mpsc::channel();
     clear
-        .send(done)
+        .send((before, done))
         .map_err(|_| "the engine has stopped".to_owned())?;
     wait.recv_timeout(CLEAR_TIMEOUT)
         .map_err(|_| "the engine didn't answer".to_owned())?
@@ -186,10 +203,14 @@ mod tests {
     fn a_clear_waits_for_the_engine_answer() {
         let (clear, requests) = mpsc::channel::<ClearRequest>();
         let engine = std::thread::spawn(move || {
-            let done = requests.recv().unwrap();
+            let (before, done) = requests.recv().unwrap();
+            assert_eq!(before, Some(20_000));
             done.send(Err("disk full".into())).unwrap();
         });
-        assert_eq!(clear_history(&clear), Err("disk full".to_owned()));
+        assert_eq!(
+            clear_history(&clear, Some(20_000)),
+            Err("disk full".to_owned())
+        );
         engine.join().unwrap();
     }
 }

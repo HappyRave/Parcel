@@ -27,6 +27,7 @@ import type {
   Settings,
   SetupView,
   Status,
+  Storage,
   Step,
   TrayView,
 } from "$lib/api";
@@ -183,6 +184,17 @@ export function installMock() {
     historyBytes: 184_000_000,
     npcap: { running: false, progress: { done: 0, total: 0 }, installer: null, error: null },
   };
+  const store: Storage = {
+    bytes: 184_000_000,
+    dayBytes: 121_000_000,
+    hourBytes: 38_500_000,
+    minuteBytes: 9_200_000,
+    namesBytes: 12_800_000,
+    days: 412,
+    firstDay: 20_018,
+    apps: 143,
+    hosts: 9_870,
+  };
   const setup = mockSetup(state, status);
   // Per-second totals over the window, seeded so the graph starts full.
   let seed = 7;
@@ -313,10 +325,27 @@ export function installMock() {
       setTimeout(() => (status.geoChecking = false), 2500);
       return { ...status };
     },
-    clear_history: () => {
-      status.historyBytes = 4096;
+    clear_history: ({ olderThanDays }) => {
+      const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000);
+      const cut = olderThanDays === null ? today + 1 : today - olderThanDays;
+      if (store.firstDay !== null && cut > store.firstDay) {
+        const kept = Math.max(0, today - cut + 1);
+        const share = store.days ? Math.min(1, kept / store.days) : 0;
+        store.dayBytes = Math.round(store.dayBytes * share);
+        store.namesBytes = Math.round(store.namesBytes * (0.3 + 0.7 * share));
+        store.apps = Math.ceil(store.apps * share);
+        store.hosts = Math.ceil(store.hosts * share);
+        store.days = Math.min(store.days, kept);
+        store.firstDay = kept ? cut : null;
+        if (olderThanDays === null) {
+          Object.assign(store, { hourBytes: 0, minuteBytes: 0, namesBytes: 0, apps: 0, hosts: 0 });
+        }
+        store.bytes = store.dayBytes + store.hourBytes + store.minuteBytes + store.namesBytes + 4096;
+        status.historyBytes = store.bytes;
+      }
       return { ...status };
     },
+    storage: () => ({ ...store }),
     get_settings: () => ({ ...settings }),
     set_settings: ({ settings: s }) => {
       settings = s;

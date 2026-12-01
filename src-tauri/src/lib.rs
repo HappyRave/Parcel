@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 use parcel_ipc::frame::Error;
-use parcel_ipc::messages::{AppRate, Capture, HostDetail, Reply, Request, Status};
+use parcel_ipc::messages::{AppRate, Capture, HostDetail, Reply, Request, Status, Storage};
 use parcel_ipc::pipe::{Connection, PIPE_NAME, Requester};
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
@@ -194,11 +194,25 @@ async fn update_geo(link: State<'_, Link>) -> Result<Status, String> {
     ask_status(&requester(&link)?, Request::UpdateGeo).await
 }
 
-/// Deletes all recorded history, then refreshes the Live tab's "today".
+/// What the history database holds, part by part.
 #[tauri::command]
-async fn clear_history(app: AppHandle) -> Result<Status, String> {
+async fn storage(link: State<'_, Link>) -> Result<Storage, String> {
+    match requester(&link)?.request(Request::Storage).await {
+        Ok(Reply::Storage(s)) => Ok(s),
+        Ok(Reply::Error { message }) => Err(message),
+        Ok(other) => Err(format!("unexpected reply {other:?}")),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Deletes recorded history more than `older_than_days` local days old (all of it when
+/// `None`), then refreshes the Live tab's "today".
+#[tauri::command]
+async fn clear_history(app: AppHandle, older_than_days: Option<i64>) -> Result<Status, String> {
     let requester = requester(&app.state::<Link>())?;
-    let status = ask_status(&requester, Request::ClearHistory).await?;
+    let today = history::day_of(now_millis(), local_offset());
+    let before = older_than_days.map(|n| today - n.max(1));
+    let status = ask_status(&requester, Request::ClearHistory { before }).await?;
     if let Err(e) = refresh_today(&app, &requester).await {
         eprintln!("today's totals after clearing: {e}");
     }
@@ -715,6 +729,7 @@ pub fn run() {
             status,
             update_geo,
             clear_history,
+            storage,
             get_settings,
             set_settings,
             setup::setup_view,

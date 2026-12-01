@@ -2,7 +2,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use parcel_ipc::messages::{
-    AppRate, DayUsage, HOST_ADDRS, HOST_PORTS, HostAddr, HostDetail, HostPort, HostRate, Tick,
+    AppRate, DayUsage, HOST_ADDRS, HOST_PORTS, HostAddr, HostDetail, HostPort, HostRate, Storage,
+    Tick,
 };
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 
@@ -261,8 +262,76 @@ impl Store {
              COMMIT;
              VACUUM;",
         )?;
+        self.shrink()
+    }
+
+    /// Deletes every row from before local day `before` (local midnight for a UTC offset in
+    /// seconds), then the apps and hosts no row still names, and shrinks the file.
+    ///
+    /// # Errors
+    /// On any SQLite failure.
+    pub fn trim(&self, before: i64, offset: i64) -> rusqlite::Result<()> {
+        let ms = (before * 86_400 - offset).max(0) * 1000;
+        let tx = self.db.unchecked_transaction()?;
+        tx.execute("DELETE FROM day WHERE t < ?1", [before])?;
+        tx.execute("DELETE FROM hour WHERE t < ?1", [ms / 3_600_000])?;
+        tx.execute("DELETE FROM minute WHERE t < ?1", [ms / 60_000])?;
+        tx.execute("DELETE FROM host_addr WHERE last < ?1", [ms])?;
+        tx.execute_batch(
+            "DELETE FROM hosts WHERE id NOT IN
+               (SELECT host FROM day UNION SELECT host FROM hour UNION SELECT host FROM minute);
+             DELETE FROM apps WHERE id NOT IN
+               (SELECT app FROM day UNION SELECT app FROM hour UNION SELECT app FROM minute);
+             DELETE FROM host_addr WHERE host NOT IN (SELECT id FROM hosts);
+             DELETE FROM host_port WHERE host NOT IN (SELECT id FROM hosts);",
+        )?;
+        tx.commit()?;
+        self.db.execute_batch("VACUUM")?;
+        self.shrink()
+    }
+
+    fn shrink(&self) -> rusqlite::Result<()> {
         self.db
             .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+    }
+
+    /// What the history holds and the bytes each part takes inside the file (`bytes` left 0:
+    /// the file's size is the caller's).
+    ///
+    /// # Errors
+    /// On any SQLite failure.
+    pub fn storage(&self) -> rusqlite::Result<Storage> {
+        let mut s = Storage::default();
+        let mut stmt = self
+            .db
+            .prepare("SELECT name, SUM(pgsize) FROM dbstat GROUP BY name")?;
+        let mut rows = stmt.query([])?;
+        while let Some(r) = rows.next()? {
+            let name: String = r.get(0)?;
+            let size = r.get::<_, i64>(1)?.unsigned_abs();
+            match name.as_str() {
+                "day" | "day_by_host" => s.day_bytes += size,
+                "hour" => s.hour_bytes += size,
+                "minute" => s.minute_bytes += size,
+                _ => s.names_bytes += size,
+            }
+        }
+        (s.days, s.first_day) =
+            self.db
+                .query_row("SELECT COUNT(DISTINCT t), MIN(t) FROM day", [], |r| {
+                    Ok((r.get::<_, i64>(0)?.unsigned_abs(), r.get(1)?))
+                })?;
+        (s.apps, s.hosts) = self.db.query_row(
+            "SELECT (SELECT COUNT(*) FROM apps), (SELECT COUNT(*) FROM hosts)",
+            [],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?.unsigned_abs(),
+                    r.get::<_, i64>(1)?.unsigned_abs(),
+                ))
+            },
+        )?;
+        Ok(s)
     }
 
     /// Totals per app and host from `from_ms` to `to_ms`, busiest first, read from the finest
@@ -782,6 +851,17 @@ impl Recorder {
         self.minute = None;
         self.ends.clear();
         self.store.clear()
+    }
+
+    /// Deletes history from before local day `before`, or all of it when `None`.
+    ///
+    /// # Errors
+    /// On any SQLite failure.
+    pub fn delete(&mut self, before: Option<i64>) -> rusqlite::Result<()> {
+        match before {
+            Some(day) => self.store.trim(day, local_offset()),
+            None => self.clear(),
+        }
     }
 }
 
@@ -1359,6 +1439,82 @@ mod tests {
             summary(&usage),
             vec![("C".into(), 5, vec![("z.com".into(), 5, 1)])]
         );
+    }
+
+    fn count(store: &Store, sql: &str) -> i64 {
+        store.db.query_row(sql, [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn trimming_drops_old_rows_and_what_only_they_named() {
+        let mut s = Store::open_in_memory().unwrap();
+        let later = T0 + 3 * DAY_MS;
+        let end = |host: &str, ip: &str| ((host.into(), ip.into(), "tcp".into(), 443), (1, 1));
+        s.add(
+            T0,
+            0,
+            &[app("a", vec![host("x.com", 10, 1), host("old.com", 5, 1)])],
+            &Ends::from([end("x.com", "192.0.2.1"), end("old.com", "192.0.2.9")]),
+        )
+        .unwrap();
+        s.add(
+            later,
+            0,
+            &[app("b", vec![host("x.com", 20, 2), host("y.com", 7, 1)])],
+            &Ends::from([end("x.com", "192.0.2.2")]),
+        )
+        .unwrap();
+
+        s.trim(day_key(later, 0), 0).unwrap();
+
+        let names = |sql| {
+            let mut stmt = s.db.prepare(sql).unwrap();
+            stmt.query_map([], |r| r.get::<_, String>(0))
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .unwrap()
+        };
+        assert_eq!(names("SELECT path FROM apps"), vec!["b"]);
+        assert_eq!(
+            names("SELECT host FROM hosts ORDER BY host"),
+            vec!["x.com", "y.com"]
+        );
+        assert_eq!(names("SELECT ip FROM host_addr"), vec!["192.0.2.2"]);
+        assert_eq!(count(&s, "SELECT COUNT(*) FROM host_port"), 1);
+        for table in ["minute", "hour", "day"] {
+            assert_eq!(
+                count(&s, &format!("SELECT COUNT(*) FROM {table}")),
+                2,
+                "{table}"
+            );
+        }
+
+        let st = s.storage().unwrap();
+        assert_eq!((st.days, st.first_day), (1, Some(day_key(later, 0))));
+        assert_eq!((st.apps, st.hosts), (1, 2));
+        assert!(st.day_bytes > 0 && st.hour_bytes > 0 && st.minute_bytes > 0 && st.names_bytes > 0);
+    }
+
+    #[test]
+    fn trimming_follows_local_midnight() {
+        let mut s = Store::open_in_memory().unwrap();
+        // 23:30 local the day before `T0`'s local day, at UTC+2.
+        let offset = 7200;
+        let day = day_key(T0, offset);
+        let late = u64::try_from((day * 86_400 - offset - 1800) * 1000).unwrap();
+        s.put(late, offset, &[app("a", vec![host("x.com", 1, 1)])])
+            .unwrap();
+        s.put(T0, offset, &[app("b", vec![host("y.com", 1, 1)])])
+            .unwrap();
+        s.trim(day, offset).unwrap();
+        for table in ["minute", "hour", "day"] {
+            assert_eq!(
+                count(&s, &format!("SELECT COUNT(*) FROM {table}")),
+                1,
+                "{table}"
+            );
+        }
+        assert_eq!(count(&s, "SELECT COUNT(*) FROM apps"), 1);
     }
 
     #[test]

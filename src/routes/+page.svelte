@@ -155,7 +155,7 @@
 
   <footer>
     <button class="credit" onclick={() => openDbIp()}>IP Geolocation by DB-IP</button>
-    <AppStatsBar />
+    <AppStatsBar connected={service.state === "connected"} onopensettings={() => (settingsOpen = true)} />
   </footer>
 </div>
 

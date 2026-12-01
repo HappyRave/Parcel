@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Bumped on any breaking change to the messages below.
-pub const PROTOCOL: u32 = 14;
+pub const PROTOCOL: u32 = 15;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -83,8 +83,14 @@ pub enum Request {
     Status,
     /// Starts a DB-IP check now; answered at once with the status (`geo_checking` set).
     UpdateGeo,
-    /// Deletes all recorded history, then answers with the status.
-    ClearHistory,
+    /// Deletes recorded history from before local day `before` (days since 1970-01-01), all of
+    /// it when `None`, then answers with the status.
+    ClearHistory {
+        #[serde(default)]
+        before: Option<i64>,
+    },
+    /// What the history database holds, part by part.
+    Storage,
     /// The cached favicon of a host's service (`YouTube`, `example.com`); a miss queues a fetch.
     Icon { service: String },
     /// Starts downloading the Npcap installer from npcap.com; answered at once with the status
@@ -108,6 +114,7 @@ pub enum Reply {
         bins: Vec<Tick>,
     },
     Status(Status),
+    Storage(Storage),
     HostDetail(Box<HostDetail>),
     /// `None` when there is no icon (yet).
     Icon {
@@ -211,6 +218,24 @@ pub struct Status {
     /// Size of the history database on disk, write-ahead log included.
     pub history_bytes: u64,
     pub npcap: NpcapFetch,
+}
+
+/// The history database, part by part.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Storage {
+    /// On disk, write-ahead log included (free pages and the log are in no part below).
+    pub bytes: u64,
+    pub day_bytes: u64,
+    pub hour_bytes: u64,
+    pub minute_bytes: u64,
+    /// Apps, hosts, their addresses and ports.
+    pub names_bytes: u64,
+    /// Local days with traffic, and the first one (days since 1970-01-01).
+    pub days: u64,
+    pub first_day: Option<i64>,
+    pub apps: u64,
+    pub hosts: u64,
 }
 
 /// Bytes of a download.

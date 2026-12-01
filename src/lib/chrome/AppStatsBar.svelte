@@ -2,6 +2,9 @@
   import { onMount } from "svelte";
   import { HISTORY, cpuLevel, ramBreakdown, ramTotal, statsFeed, tracePoints } from "$lib/appStats.svelte";
   import { bytes } from "$lib/format";
+  import HistorySize from "./HistorySize.svelte";
+
+  let { connected, onopensettings }: { connected: boolean; onopensettings: () => void } = $props();
 
   const TRACE_W = 40;
   const TRACE_H = 12;
@@ -43,6 +46,7 @@
   {:else if statsFeed.error}
     <span class="bad" role="alert" title={statsFeed.error}>CPU / RAM unavailable</span>
   {/if}
+  <HistorySize {connected} {onopensettings} />
 </div>
 
 <style>

@@ -141,8 +141,8 @@ fn session(
         move || {
             let mut history = Recorder::new(store);
             parcel_core::engine::run(&rx, npcap_on, WinProcesses::new(), geo, |tick| {
-                while let Ok(done) = clears.try_recv() {
-                    let _ = done.send(history.clear().map_err(|e| e.to_string()));
+                while let Ok((before, done)) = clears.try_recv() {
+                    let _ = done.send(history.delete(before).map_err(|e| e.to_string()));
                 }
                 if let Err(e) = history.add(&tick) {
                     tracing::error!("history: a minute was lost: {e}");

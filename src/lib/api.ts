@@ -222,6 +222,21 @@ export interface Progress {
   total: number;
 }
 
+/** The history database, part by part; free pages and the write-ahead log are in no part. */
+export interface Storage {
+  bytes: number;
+  dayBytes: number;
+  hourBytes: number;
+  minuteBytes: number;
+  /** Apps, hosts, their addresses and ports. */
+  namesBytes: number;
+  /** Local days with traffic, and the first one. */
+  days: number;
+  firstDay: number | null;
+  apps: number;
+  hosts: number;
+}
+
 /** What a busy setup step is doing. */
 export type Phase = "permission" | "download" | "installer" | "starting";
 
@@ -475,7 +490,8 @@ export interface Commands {
   hide_tray: () => void;
   status: () => Status;
   update_geo: () => Status;
-  clear_history: () => Status;
+  clear_history: (args: { olderThanDays: number | null }) => Status;
+  storage: () => Storage;
   get_settings: () => Settings;
   set_settings: (args: { settings: Settings }) => void;
   setup_view: () => SetupView;
@@ -558,8 +574,12 @@ export const status = () => invoke<Status>("status");
 /** Starts a DB-IP check; `status` reports `geoChecking` until it ends. */
 export const updateGeo = () => invoke<Status>("update_geo");
 
-/** Deletes all recorded history. */
-export const clearHistory = () => invoke<Status>("clear_history");
+/** Deletes recorded history more than `olderThanDays` days old, or all of it. */
+export const clearHistory = (olderThanDays: number | null = null) =>
+  invoke<Status>("clear_history", { olderThanDays });
+
+/** What the history database holds, part by part. */
+export const storage = () => invoke<Storage>("storage");
 
 export const getSettings = () => invoke<Settings>("get_settings");
 

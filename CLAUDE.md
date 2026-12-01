@@ -87,6 +87,17 @@ until the check ends, then says "up to date" if the month didn't change), `Reque
 (an inline confirm; the engine thread clears between ticks through the `Recorder`, dropping the
 minute being collected, then VACUUM + WAL truncate; the app refetches "today").
 
+History size (built 2026-12-02, the owner asked for gitgud's cache look and OK'd Claude's picks):
+the footer's drum (`lib/chrome/HistorySize.svelte`, inside `AppStatsBar`) shows the database size
+(`status`, every 30 s) and opens a popover: a bar and rows per part (per day, per hour, per
+minute, apps & hosts, free space & log) from `Request::Storage` → `Store::storage` (SQLite's
+`dbstat` page sizes, day count and first day, app / host counts), "Delete older than 30 d / 90 d
+/ 1 yr" and "Clear all", both with an inline confirm and a "Freed" note. `clear_history
+{ olderThanDays }` turns days into a local cutoff day: `Request::ClearHistory { before }` →
+`Recorder::delete` → `Store::trim` (rows before local midnight of that day, addresses last seen
+before it, then apps and hosts no row names, with their addresses and ports; VACUUM).
+`PROTOCOL = 15`.
+
 Live (`src-tauri/src/live.rs`): the service keeps the last 300 ticks in memory and sends them in
 the greeting (`Greeting { service, capture, recent }`), so a new window opens with a full graph.
 `live::Live` turns the window into a `LiveView` every second (emitted as `live`): KPIs (today =
@@ -239,7 +250,7 @@ src-tauri               keeps one pipe Connection, live.rs builds the Live view,
                         `host_detail`,
                         `select_app`, `set_range`, `map_view`, `flow_view`, `home_presets`,
                         `tray_view`, `open_main`, `resize_tray`, `hide_tray`, `status`,
-                        `update_geo`, `clear_history`, `get_settings`, `set_settings`,
+                        `update_geo`, `clear_history`, `storage`, `get_settings`, `set_settings`,
                         `setup_view`, `finish_setup`, `install_service`, `install_npcap`,
                         `update_check`, `update_install`, `app_stats`; windows/hooks.nsh
                         registers/stops/removes the `Parcel` service in the perMachine NSIS
@@ -250,7 +261,7 @@ src/                    lib/api.ts wraps invoke/listen; lib/dev/mock.ts (fake ba
                         lib/appStats.svelte.ts (2 s app_stats poll + CPU trace helpers);
                         lib/setup/ Setup, Rail (first-run wizard);
                         routes/+page.svelte; lib/chrome/ TitleBar, Settings, UpdateDialog,
-                        AppStatsBar; lib/live/ Kpis, LiveGraph, AppList, HostTable, Tile (Live
+                        AppStatsBar, HistorySize; lib/live/ Kpis, LiveGraph, AppList, HostTable, Tile (Live
                         tab), Apps.svelte (History's tables); lib/history/ History (bars +
                         tables), HistoryGraph; lib/host/ HostDrawer, HostGraph,
                         drawer.svelte.ts (open host, scope, jump focus)
