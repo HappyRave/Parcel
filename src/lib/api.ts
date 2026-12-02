@@ -83,6 +83,49 @@ export interface Kpis {
   hostsNow: number;
 }
 
+/** The KPI a breakdown is sorted by. */
+export type BreakdownBy = "down" | "up" | "todayDown" | "todayUp" | "packets" | "hosts";
+export type BreakdownGroup = "apps" | "hosts";
+
+export interface BreakdownView {
+  /** The snapshot second, ms since the epoch; 0 before the first tick. */
+  at: number;
+  by: BreakdownBy;
+  group: BreakdownGroup;
+  rows: BreakdownRow[];
+}
+
+/** An app (its hosts as `children`) or a host. */
+export interface BreakdownRow {
+  /** The app's path, or the hostname. */
+  key: string;
+  /** The app's name; empty for hosts. */
+  name: string;
+  exe: string;
+  color: number | null;
+  service: string | null;
+  device: string | null;
+  maker: string | null;
+  port: string | null;
+  addrs: string[];
+  country: string | null;
+  /** The snapshot second; packets null without Npcap. */
+  down: number;
+  up: number;
+  packets: number | null;
+  avgPacket: number | null;
+  smallPackets: boolean;
+  /** Apps: hosts in the snapshot second; hosts: apps talking to it. */
+  count: number;
+  /** Apps: hosts first seen in the last minute; hosts: 1 when it is. */
+  newCount: number;
+  todayDown: number;
+  todayUp: number;
+  /** Bytes both ways per second over the last minute. */
+  spark: number[];
+  children: BreakdownRow[];
+}
+
 export interface Graph {
   /** Time of the first slot, ms since the epoch. */
   start: number;
@@ -489,6 +532,7 @@ export interface Commands {
   history: (args: { days: number | null; host: string | null }) => HistoryView;
   usage: (args: { from: number; to: number; host: string | null }) => AppRate[];
   host_detail: (args: { host: string; scope: HostScope }) => HostView;
+  breakdown: (args: { by: BreakdownBy; group: BreakdownGroup }) => BreakdownView;
   select_app: (args: { path: string | null }) => void;
   set_range: (args: { range: Range }) => void;
   pan_live: (args: { at: number | null }) => void;
@@ -536,6 +580,9 @@ export const usage = (from: number, to: number, host: string | null = null) =>
 
 /** One host's detail over `scope`, for the drawer. */
 export const hostDetail = (host: string, scope: HostScope) => invoke<HostView>("host_detail", { host, scope });
+
+/** The R13 K3 breakdown behind a KPI, at the newest second. */
+export const breakdown = (by: BreakdownBy, group: BreakdownGroup) => invoke<BreakdownView>("breakdown", { by, group });
 
 /** Picks the app whose hosts the Live tab lists; null follows the busiest. */
 export const selectApp = (path: string | null) => invoke<void>("select_app", { path });

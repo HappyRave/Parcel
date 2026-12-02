@@ -2,6 +2,10 @@ import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import type {
   AppRate,
+  BreakdownBy,
+  BreakdownGroup,
+  BreakdownRow,
+  BreakdownView,
   CityNode,
   Commands,
   CountryGroup,
@@ -312,6 +316,7 @@ export function installMock() {
         .filter((a) => a.hosts.length > 0);
     },
     host_detail: ({ host, scope }) => mockHostView(host, scope, series),
+    breakdown: ({ by, group }) => mockBreakdown(by, group, series),
     select_app: ({ path }) => {
       selected = path;
       void emit("live", view());
@@ -894,6 +899,69 @@ function mockFlowView(range: Range, group: FlowGroup, dir: FlowDir, pick: FlowPi
     edges,
     selected,
   };
+}
+
+/** The R13 breakdown from the fake apps' shares of the newest second; Discord chatters in small packets. */
+function mockBreakdown(by: BreakdownBy, group: BreakdownGroup, series: { d: number; u: number }[]): BreakdownView {
+  const last = series[series.length - 1];
+  const s60 = series.slice(-60);
+  const blank = { name: "", exe: "", service: null, device: null, maker: null, port: null, addrs: [], country: null, children: [] };
+  const finish = (r: BreakdownRow): BreakdownRow => {
+    const avgPacket = r.packets ? Math.round((r.down + r.up) / r.packets) : null;
+    return { ...r, avgPacket, smallPackets: (r.packets ?? 0) >= 400 && avgPacket !== null && avgPacket < 100 };
+  };
+  const hostRow = (h: MockHost, down: number, up: number, today: number, k: number): BreakdownRow =>
+    finish({
+      ...blank,
+      key: h.host,
+      color: h.color,
+      service: h.service,
+      device: h.device,
+      maker: h.maker,
+      port: h.port,
+      addrs: h.addrs,
+      country: h.country,
+      down: Math.round(down * h.share),
+      up: Math.round(up * h.share),
+      packets: Math.round(((down + up) * h.share) / 1300),
+      avgPacket: null,
+      smallPackets: false,
+      count: 1,
+      newCount: k === 0 && h.share < 0.05 ? 1 : 0,
+      todayDown: Math.round(today * h.share),
+      todayUp: Math.round(today * h.share * 0.06),
+      spark: s60.map((s) => Math.round((s.d + s.u) * h.share * 0.2)),
+    });
+  const apps = APPS.map((a, k) => {
+    const chatty = a.name === "Discord";
+    const down = last.d * a.down;
+    const up = last.u * a.up;
+    const today = 26_200_000_000 * a.down;
+    const children = a.hosts.map((h) => hostRow(h, down, up, today, k));
+    return finish({
+      ...blank,
+      key: a.path,
+      name: a.name,
+      exe: a.path.split("\\").pop() ?? "",
+      color: a.color,
+      down: Math.round(down),
+      up: Math.round(up),
+      packets: chatty ? 1180 : Math.round((down + up) / 1300),
+      avgPacket: null,
+      smallPackets: false,
+      count: a.hosts.length,
+      newCount: children.reduce((n, c) => n + c.newCount, 0),
+      todayDown: Math.round(today),
+      todayUp: Math.round(1_410_000_000 * a.up),
+      spark: s60.map((s) => Math.round((s.d * a.down + s.u * a.up) * 0.9)),
+      children,
+    });
+  });
+  const key = (r: BreakdownRow): number =>
+    ({ down: r.down, up: r.up, todayDown: r.todayDown, todayUp: r.todayUp, packets: r.packets ?? 0, hosts: r.count })[by];
+  const sorted = (rows: BreakdownRow[]) => rows.sort((x, y) => key(y) - key(x));
+  const rows = group === "apps" ? apps.map((a) => ({ ...a, children: sorted(a.children) })) : apps.flatMap((a) => a.children);
+  return { at: Math.floor(Date.now() / 1000) * 1000, by, group, rows: sorted(rows) };
 }
 
 function mockTrayView(series: { d: number; u: number }[]): TrayView {

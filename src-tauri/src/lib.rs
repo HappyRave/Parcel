@@ -5,13 +5,14 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 use parcel_ipc::frame::Error;
-use parcel_ipc::messages::{AppRate, Capture, HostDetail, Reply, Request, Status, Storage};
+use parcel_ipc::messages::{AppRate, Capture, HostDetail, Reply, Request, Status, Storage, Tick};
 use parcel_ipc::pipe::{Connection, PIPE_NAME, Requester};
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::app_stats::{AppStats, ProcessMonitor};
+use crate::breakdown::{BreakdownView, By, Group};
 use crate::flow::{FlowDir, FlowGroup, FlowPick, FlowView};
 use crate::history::HistoryView;
 use crate::home::HomeLocation;
@@ -22,6 +23,7 @@ use crate::settings::Settings;
 use crate::setup::Setup;
 
 mod app_stats;
+mod breakdown;
 mod elevate;
 mod flow;
 mod history;
@@ -336,6 +338,30 @@ fn select_app(app: AppHandle, path: Option<String>) {
     pick_app(&app, path);
 }
 
+/// The R13 K3 breakdown behind a KPI, at the newest second.
+#[tauri::command]
+fn breakdown(link: State<'_, Link>, by: By, group: Group) -> BreakdownView {
+    let live = link.live.lock().expect("live lock");
+    let ticks: Vec<&Tick> = live.held().collect();
+    let today = live.today_usage();
+    let colors: HashMap<String, Option<u8>> = live
+        .view()
+        .apps
+        .into_iter()
+        .map(|a| (a.path, a.color))
+        .collect();
+    breakdown::build(
+        &breakdown::Inputs {
+            ticks: &ticks,
+            today: &today,
+            colors: &colors,
+            npcap: live.npcap(),
+        },
+        by,
+        group,
+    )
+}
+
 /// Switches the Live tab's range and fetches its history.
 #[tauri::command]
 fn set_range(app: AppHandle, range: Range) {
@@ -579,13 +605,11 @@ async fn refresh_today(app: &AppHandle, requester: &Requester) -> Result<(), Err
     };
     match requester.request(request).await? {
         Reply::Usage { apps } => {
-            let down = apps.iter().map(|a| a.down).sum();
-            let up = apps.iter().map(|a| a.up).sum();
             app.state::<Link>()
                 .live
                 .lock()
                 .expect("live lock")
-                .set_today(down, up, as_of);
+                .set_today(apps, as_of);
         }
         other => eprintln!("today's totals: {other:?}"),
     }
@@ -734,6 +758,7 @@ pub fn run() {
             history,
             usage,
             host_detail,
+            breakdown,
             select_app,
             set_range,
             pan_live,

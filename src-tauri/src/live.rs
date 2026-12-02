@@ -243,8 +243,8 @@ pub struct Live {
     /// Where the paused graph ends; `None` follows the newest tick.
     pan: Option<u64>,
     npcap: bool,
-    /// Today's totals from history, complete up to `today_as_of`.
-    today: (u64, u64),
+    /// Today's usage per app from history, complete up to `today_as_of`.
+    today: Vec<AppRate>,
     today_as_of: u64,
     range: Range,
     /// The range's bins from history, complete up to `history_as_of`; hosts only for the app
@@ -258,7 +258,7 @@ impl Live {
     pub fn reset(&mut self, npcap: bool) {
         self.ticks.clear();
         self.npcap = npcap;
-        self.today = (0, 0);
+        self.today.clear();
         self.today_as_of = 0;
         self.history.clear();
         self.history_as_of = 0;
@@ -325,7 +325,7 @@ impl Live {
     #[must_use]
     pub(crate) fn tray_window(&self) -> (Graph, Vec<AppRate>, (u64, u64), (u64, u64)) {
         let Some(last) = self.ticks.back() else {
-            return (Graph::default(), Vec::new(), (0, 0), self.today);
+            return (Graph::default(), Vec::new(), (0, 0), self.today_totals());
         };
         let step = 1000u64;
         let slots = SPARK;
@@ -412,10 +412,35 @@ impl Live {
         self.selected = path;
     }
 
-    /// History's totals since midnight, complete up to `as_of`; later ticks are added live.
-    pub fn set_today(&mut self, down: u64, up: u64, as_of: u64) {
-        self.today = (down, up);
+    /// History's usage since midnight, complete up to `as_of`; later ticks are added live.
+    pub fn set_today(&mut self, apps: Vec<AppRate>, as_of: u64) {
+        self.today = apps;
         self.today_as_of = as_of;
+    }
+
+    fn today_totals(&self) -> (u64, u64) {
+        self.today
+            .iter()
+            .fold((0, 0), |(d, u), a| (d + a.down, u + a.up))
+    }
+
+    /// Today's usage per app and host: history plus the live seconds after it.
+    #[must_use]
+    pub fn today_usage(&self) -> Vec<AppRate> {
+        let mut apps = self.today.clone();
+        merge_usage(&mut apps, self.ticks_after(self.today_as_of));
+        apps
+    }
+
+    /// Every held tick (up to an hour), oldest first.
+    pub fn held(&self) -> impl Iterator<Item = &Tick> {
+        self.ticks.iter()
+    }
+
+    /// Npcap is capturing, so packets are counted.
+    #[must_use]
+    pub fn npcap(&self) -> bool {
+        self.npcap
     }
 
     #[must_use]
@@ -531,7 +556,7 @@ impl Live {
     }
 
     fn kpis(&self, last: &Tick) -> Kpis {
-        let (mut today_down, mut today_up) = self.today;
+        let (mut today_down, mut today_up) = self.today_totals();
         for t in self.ticks.iter().filter(|t| t.at > self.today_as_of) {
             today_down += t.down;
             today_up += t.up;
@@ -1230,7 +1255,7 @@ mod tests {
                 ],
             ),
         ]);
-        l.set_today(5000, 500, T);
+        l.set_today(vec![app(r"C:\a.exe", vec![host("x", 5000)])], T);
         let k = l.view().kpis;
         assert_eq!((k.down, k.up), (16, 1));
         assert_eq!((k.today_down, k.today_up), (5016, 501));

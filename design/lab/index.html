@@ -1017,6 +1017,106 @@ because Windows doesn't render flag emoji.</p>
     </ol>
   </div>
 </section>
+
+<!-- ============================================================ R13 -->
+<style>
+.r13 .win { width: 1258px; height: 640px; display: flex; flex-direction: column; }
+.r13 .win svg { display: block; }
+.r13 .kpi { cursor: pointer; position: relative; }
+.r13 .kpi:hover { background: #15181d; }
+.r13 .light .kpi:hover { background: #f0ece3; }
+.r13 .kpi.sel { background: var(--raise); box-shadow: inset 0 -2px 0 var(--kraft); }
+.r13 .light .kpi.sel { background: #e9e4d8; }
+.r13 .kpi .chev { position: absolute; right: 10px; top: 10px; font: 10px var(--mono); color: var(--dim); }
+.r13 .kpi.sel .chev { color: var(--kraft); }
+.r13 .lower { display: grid; grid-template-columns: 300px 1fr; flex: 1; min-height: 0; overflow: hidden; }
+.r13 .stub { padding: 8px 14px; border-bottom: 1px solid var(--rowline); color: var(--dim); font-size: 12px; display: flex; gap: 10px; align-items: center; }
+.r13 .stub i { width: 18px; height: 18px; border-radius: 4px; background: var(--raise); flex: none; }
+.r13 .card { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+.r13 .pop { position: absolute; top: 110px; width: 460px; max-height: 500px; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 24px 60px #000a; z-index: 2; }
+.light .r13 .pop, .r13 .light .pop { box-shadow: 0 18px 44px #0003; }
+.r13 .pop::before { content: ""; position: absolute; top: -7px; left: var(--ax); width: 12px; height: 12px; background: var(--panel); border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg); }
+.r13 .drawer { position: absolute; top: 34px; right: 0; bottom: 0; width: 420px; border-left: 1px solid var(--line); box-shadow: -24px 0 48px #0008; z-index: 2; }
+.r13 .light .drawer { box-shadow: -18px 0 40px #0002; }
+.r13 .chead { padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
+.r13 .ctitle { display: flex; align-items: baseline; gap: 10px; }
+.r13 .ctitle .k { font-size: 11px; color: var(--mute); text-transform: lowercase; }
+.r13 .ctitle .v { font: 600 22px var(--mono); }
+.r13 .ctitle .v small { font-size: 12px; color: var(--mute); font-weight: 400; }
+.r13 .ctitle .x { margin-left: auto; color: var(--mute); font-size: 13px; }
+.r13 .ctl { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 11px; color: var(--mute); }
+.r13 .btn { font: 11px var(--mono); padding: 2px 9px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); background: none; display: inline-flex; gap: 5px; align-items: center; }
+.r13 .btn.live i { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
+.r13 .btn.live.on { border-color: #2f4a2d; color: #8fd18a; }
+.r13 .light .btn.live.on { border-color: #a9d3a4; color: #2f7a2a; }
+.r13 .btn.live.on i { background: #5fd068; box-shadow: 0 0 0 3px #5fd06833; }
+.r13 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; font: 11px var(--mono); }
+.r13 .seg span { padding: 2px 9px; color: var(--mute); }
+.r13 .seg span.on { background: var(--raise); color: var(--ink); }
+.r13 .stamp13 { font: 11px var(--mono); color: var(--mute); }
+.r13 .stamp13 b { color: var(--ink); font-weight: 400; }
+.r13 .lh { display: grid; grid-template-columns: var(--cols); gap: 8px; padding: 6px 14px; font-size: 10.5px; color: var(--dim); text-transform: lowercase; border-bottom: 1px solid var(--line); }
+.r13 .rows13 { overflow: hidden; flex: 1; }
+.r13 .r13row { display: grid; grid-template-columns: var(--cols); gap: 8px; align-items: center; padding: 6px 14px; border-bottom: 1px solid var(--rowline); font-size: 12.5px; }
+.r13 .r13row.sub { padding-left: 38px; font-size: 12px; background: #13161a; }
+.r13 .light .r13row.sub { background: #f6f3ec; }
+.r13 .r13row .nm { display: flex; flex-direction: column; min-width: 0; }
+.r13 .r13row .nm small { font: 10.5px var(--mono); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r13 .r13row .tag13 { font: 10px var(--mono); padding: 0 5px; border-radius: 3px; border: 1px solid; margin-left: 6px; }
+.r13 .tag13.hot { color: var(--warn); border-color: #4d4120; }
+.r13 .light .tag13.hot { color: #9a6b00; border-color: #e3cf96; }
+.r13 .tag13.new { color: #9fb7ff; border-color: #2c3657; }
+.r13 .light .tag13.new { color: #3557b0; border-color: #b9c6ea; }
+.r13 .share { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.r13 .share b { display: block; height: 100%; }
+.r13 .tile13 { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; font: 700 11px var(--ui); color: #fff; box-shadow: 0 0 0 2px var(--k); background: #f4f1ea; color: #1a1206; }
+.r13 .tile13.host { box-shadow: none; background: var(--raise); color: var(--ink); width: 18px; height: 18px; font-size: 10px; }
+.r13 .cfoot { padding: 8px 14px; border-top: 1px solid var(--line); font-size: 11px; color: var(--mute); display: flex; gap: 10px; }
+.r13 .bk { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.r13 .bkhead { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--mute); }
+.r13 .bkhead .chip { font: 11px var(--mono); color: var(--kraft); border: 1px solid #5a4327; border-radius: 10px; padding: 1px 8px; }
+.r13 .light .bkhead .chip { border-color: #d9bf98; }
+.r13 .sorted { color: var(--kraft); }
+.r13 .hi { font-weight: 700; }
+.r13 .states { display: grid; grid-template-columns: 1fr; gap: 28px; }
+.r13 .states .win { height: auto; }
+.r13 .states h4 { margin: 0 0 6px; font-size: 13px; }
+.r13 .states h4 span { color: var(--mute); font-weight: 400; }
+</style>
+<section class="round r3 r10 r13" id="R13">
+  <h1>R13 <small>· KPI detail</small></h1>
+  <p class="lede">Clicking a number in the KPI row opens what's behind it: who is downloading right now and how fast, who is uploading,
+  who used today's data, who is sending the most packets, who is talking to how many hosts. A detail opens as a <b>snapshot of the moment
+  of the click</b>, with <code>⟳ refresh</code> and a <code>live</code> toggle that makes it update every second. Three containers, all shown
+  on the same click (download, Steam busy with an update); then the six KPIs' contents in Claude's pick.
+  Fields with a <span class="nd">dotted amber underline</span> need new data from the service.</p>
+  <div class="labels">
+    <span class="tag decided">decided: R1 KPI row · R10 D1 drawer · R5 P3 inks · I3 plates · T2 + L1 Paper</span>
+    <span class="tag decided">2026-12-02, owner: a snapshot "at the moment of click, with a refresh button and live button"</span>
+    <span class="tag pick">Claude's pick: K3</span>
+    <span class="tag decided">verdict 2026-12-02, owner: "ok go with K3, your picks for the rest": now = the last second · both hints kept · rows expand, a host opens its drawer · today ↓ / ↑ keep refresh and live</span>
+    <span class="tag decided">2026-12-02, owner: rows "Active in last 60 s" · new hosts against "The last hour" · built 2026-12-02</span>
+    <span class="tag placeholder">placeholder: mock apps, hosts and numbers · letter tiles stand in for icons</span>
+  </div>
+  <div class="r9ctl"><span class="r9seg" id="R13_THEME"><span data-v="0">dark</span><span data-v="1">light</span></span></div>
+  <div id="R13_VARIANTS"></div>
+  <div class="qblock">
+    <h3>The six KPIs, in K3</h3>
+    <p>What each number opens. Columns are the same in every one (you compare download against packets at a glance);
+    the clicked KPI sets the sort and is tinted. Each card here is the breakdown pane alone.</p>
+    <div class="states" id="R13_STATES"></div>
+  </div>
+  <div class="questions">
+    <h2>Open questions</h2>
+    <ol>
+      <li><b>Container:</b> K1 popover under the number, K2 drawer like the host drawer, or K3 breakdown in place of the apps and hosts panes (Claude's pick)?</li>
+      <li><b>Snapshot:</b> what "now" means for download, upload and packets: the last second (jumpy, as drawn), or the last 5 seconds averaged?</li>
+      <li><b>Flags:</b> keep the <span class="tag13">many small packets</span> and <span class="tag13">new</span> hints (packets / min and talking now), or plain numbers only?</li>
+      <li><b>Clicks:</b> an app row expands its hosts in place (as drawn); a host row opens the host drawer. OK?</li>
+      <li><b>Today:</b> today ↓ and today ↑ have nothing live to refresh (they grow by the minute). Same container with refresh / live, or a plain list?</li>
+    </ol>
+  </div>
+</section>
 </div>
 
 <script>
@@ -3373,6 +3473,173 @@ const R9_DATA = [{"label":"flat-ish \u00b7 22:03, 5 min","bands":[{"name":"Hue S
   document.getElementById("R12_VARIANTS").innerHTML = VARIANTS.map(v => `<div class="variant${v.reject ? " reject" : ""}">
     <div class="vhead"><span class="code">${v.code}</span><h2>${v.name}</h2>${v.pick ? `<span class="pickbadge">CLAUDE'S PICK</span>` : ""}</div>
     <p class="vnote">${v.note}</p><div class="hf">${pane(v, false)}${pane(v, true)}</div></div>`).join("");
+})();
+</script>
+<script id="r13">
+(() => {
+  // -- Mock: one moment, Steam updating a game.
+  const APPS = [
+    { n: "Steam", exe: "steam.exe", c: 4, L: "S", d: 8.21e6, u: 22e3, pk: 6140, hosts: 4, td: 18.4e9, tu: 210e6, s: 1 },
+    { n: "Google Chrome", exe: "chrome.exe", c: 6, L: "C", d: 1.42e6, u: 84e3, pk: 1310, hosts: 23, fresh: 3, td: 5.12e9, tu: 380e6, s: 2 },
+    { n: "Microsoft OneDrive", exe: "OneDrive.exe", c: 5, L: "O", d: 620e3, u: 1.12e6, pk: 1020, hosts: 2, td: 1.9e9, tu: 2.4e9, s: 3 },
+    { n: "Spotify", exe: "Spotify.exe", c: 3, L: "S", d: 310e3, u: 6e3, pk: 240, hosts: 3, td: 410e6, tu: 12e6, s: 4 },
+    { n: "Discord", exe: "Discord.exe", c: 7, L: "D", d: 42e3, u: 31e3, pk: 1180, hosts: 6, fresh: 1, td: 96e6, tu: 71e6, s: 5 },
+    { n: "Host Process for Windows Services", exe: "svchost.exe", c: 1, L: "H", d: 18e3, u: 9e3, pk: 620, hosts: 9, fresh: 2, td: 220e6, tu: 40e6, s: 6 },
+    { n: "other · 3 apps", exe: "", c: null, L: "…", d: 6e3, u: 2e3, pk: 40, hosts: 5, td: 60e6, tu: 8e6, s: 7 },
+  ];
+  const STEAM_HOSTS = [
+    { n: "Steam", host: "cache8-fra1.steamcontent.com", L: "S", cc: "de", d: 4.9e6, u: 12e3, pk: 3660, s: 11 },
+    { n: "Steam", host: "cache3-ams1.steamcontent.com", L: "S", cc: "nl", d: 2.61e6, u: 7e3, pk: 1950, s: 12 },
+    { n: "Steam", host: "api.steampowered.com", L: "S", cc: "us", d: 0.7e6, u: 3e3, pk: 530, s: 13 },
+  ];
+  const sum = k => APPS.reduce((t, a) => t + a[k], 0);
+
+  const unit = (b, per = "") => {
+    const u = ["B", "KB", "MB", "GB"];
+    let i = 0;
+    while (b >= 1000 && i < 3) { b /= 1000; i++; }
+    return `${b >= 100 || i === 0 ? Math.round(b) : b.toFixed(b >= 10 ? 1 : 2)} ${u[i]}${per}`;
+  };
+  const rate = b => unit(b, "/s");
+  const n = v => Math.round(v).toLocaleString("en-US");
+  const avg = a => unit((a.d + a.u) / a.pk);
+  const color = a => a.c === null ? "var(--grey)" : `var(--c${a.c})`;
+  const flag = cc => `<img src="../../node_modules/flag-icons/flags/4x3/${cc}.svg" style="height:11px;width:14.67px;border-radius:2px;box-shadow:0 0 0 1px var(--line);vertical-align:-1px">`;
+  const tile = a => `<span class="tile13" style="--k:${color(a)}">${a.L}</span>`;
+  const htile = h => `<span class="tile13 host">${h.L}</span>`;
+  function spark(seed, stroke = "var(--in)", w = 60) {
+    let s = seed * 7919 + 13;
+    const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    const v = Array.from({ length: 60 }, () => 0.3 + r() * 0.5 + (r() > 0.93 ? r() * 1.2 : 0));
+    const m = Math.max(...v);
+    return `<svg width="${w}" height="14"><polyline points="${v.map((x, i) => `${(i / 59 * w).toFixed(1)},${(13 - x / m * 11).toFixed(1)}`).join(" ")}" fill="none" style="stroke:${stroke}" stroke-width="1.1"/></svg>`;
+  }
+
+  // -- The six KPIs: tile text, what a row shows, how rows sort.
+  const pkMin = sum("pk") * 60;
+  const KPIS = [
+    { id: "down", k: "download", v: rate(sum("d")).replace(/ (.+)/, " <small>$1</small>"), cls: "in", key: "d", val: a => rate(a.d), col: "↓ now", stroke: "var(--in)" },
+    { id: "up", k: "upload", v: rate(sum("u")).replace(/ (.+)/, " <small>$1</small>"), cls: "out", key: "u", val: a => rate(a.u), col: "↑ now", stroke: "var(--out)" },
+    { id: "td", k: "today ↓", v: unit(sum("td")).replace(/ (.+)/, " <small>$1</small>"), key: "td", val: a => unit(a.td), col: "today ↓", stroke: "var(--in)", today: true },
+    { id: "tu", k: "today ↑", v: unit(sum("tu")).replace(/ (.+)/, " <small>$1</small>"), key: "tu", val: a => unit(a.tu), col: "today ↑", stroke: "var(--out)", today: true },
+    { id: "pk", k: "packets / min", v: n(pkMin), key: "pk", val: a => `${n(a.pk)} /s`, col: "packets", stroke: "var(--mute)" },
+    { id: "talk", k: "talking now", v: `${APPS.length + 2} <small>apps · ${sum("hosts")} hosts</small>`, key: "hosts", val: a => `${a.hosts} hosts`, col: "hosts", stroke: "var(--mute)" },
+  ];
+  const sorted = kpi => [...APPS.filter(a => a.c !== null).sort((a, b) => b[kpi.key] - a[kpi.key]), APPS.find(a => a.c === null)];
+  const hot = a => a.pk > 400 && (a.d + a.u) / a.pk < 100;
+
+  // -- Window chrome
+  const title = () => `<div class="title"><div class="brand"><svg width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="9" rx="1.5" fill="none" stroke="var(--kraft)" stroke-width="1.4"/><path d="M8 4v9M2 8h12" stroke="var(--kraft)" stroke-width="1.2"/></svg>parcel</div>
+    <div class="tabs"><span class="on">Live</span><span>Map</span><span>Flow</span><span>History</span></div>
+    <div class="status"><span class="pill"><i></i>npcap</span><span class="pill"><i></i>etw</span><span class="pill"><i></i>service</span></div>
+    <div class="spacer"></div><div class="wbtn" style="color:var(--kraft)">⚙</div><div class="wbtn">–</div><div class="wbtn">▢</div><div class="wbtn">✕</div></div>`;
+  const kpiRow = sel => `<div class="kpis">${KPIS.map(k => `<div class="kpi${k.id === sel ? " sel" : ""}"><div class="k">${k.k}</div><div class="v ${k.cls || ""}">${k.v}</div><span class="chev">${k.id === sel ? "▴" : "▾"}</span></div>`).join("")}</div>`;
+  function graph() {
+    let s = 5;
+    const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    const N = 120, W = 1258, M = 92;
+    const d = Array.from({ length: N }, (_, i) => 20 + r() * 12 + (i > 70 ? 46 + r() * 10 : 0));
+    const u = Array.from({ length: N }, () => 6 + r() * 6);
+    const x = i => (i / (N - 1) * W).toFixed(1);
+    return `<div style="border-bottom:1px solid var(--line);padding-top:8px"><svg width="${W}" height="128">
+      <path d="M0,${M} ${d.map((v, i) => `L${x(i)},${M - v}`).join(" ")} L${W},${M} Z" style="fill:var(--c4)" fill-opacity=".75"/>
+      <path d="M0,${M} ${d.map((v, i) => `L${x(i)},${M - v * 0.18}`).join(" ")} L${W},${M} Z" style="fill:var(--c6)" fill-opacity=".85"/>
+      <path d="M0,${M} ${u.map((v, i) => `L${x(i)},${M + v}`).join(" ")} L${W},${M} Z" style="fill:var(--c5)" fill-opacity=".45"/>
+      <line x1="0" x2="${W}" y1="${M}" y2="${M}" style="stroke:var(--line)"/></svg></div>`;
+  }
+  const stubs = (k, w) => Array.from({ length: k }, (_, i) => `<div class="stub"><i></i><span style="width:${w - i * 9}%;height:8px;background:var(--raise);border-radius:4px;display:block"></span></div>`).join("");
+  const lower = () => `<div class="lower"><div style="border-right:1px solid var(--line)">${stubs(8, 70)}</div><div>${stubs(8, 46)}</div></div>`;
+  const win = (light, inner) => `<div class="win${light ? " light" : ""}" style="position:relative">${inner}</div>`;
+
+  // -- Shared header: the number, when it was taken, refresh / live.
+  function head(kpi, o = {}) {
+    const when = o.live ? `<span class="stamp13">updating every second</span>` : kpi.today ? `<span class="stamp13">today so far · <b>15:12</b></span>` : `<span class="stamp13">snapshot <b>15:12:04</b></span>`;
+    return `<div class="chead"><div class="ctitle"><span class="k">${kpi.k}</span><span class="v ${kpi.cls || ""}">${kpi.v}</span><span class="x">✕</span></div>
+      <div class="ctl">${when}<span class="spacer"></span><span class="btn">⟳ refresh</span><span class="btn live${o.live ? " on" : ""}"><i></i>live</span>
+      ${o.group ? `<span class="seg"><span class="on">apps</span><span>hosts</span></span>` : ""}</div></div>`;
+  }
+
+  // -- K1 / K2: a narrow ranked list.
+  function narrow(kpi, o = {}) {
+    const cols = "20px minmax(0,1fr) 84px 64px 60px";
+    const list = sorted(kpi);
+    const max = Math.max(...list.map(a => a[kpi.key]));
+    const rows = list.map((a, i) => {
+      const row = `<div class="r13row" style="--cols:${cols}">${tile(a)}<span class="nm"><span class="ell">${i === 0 ? "▾ " : ""}${a.n}</span><small>${a.exe}</small></span>
+        <span class="num r ${kpi.cls || ""}">${kpi.val(a)}</span><span class="share"><b style="width:${a[kpi.key] / max * 100}%;background:${color(a)}"></b></span>${spark(a.s, kpi.stroke)}</div>`;
+      const subs = i === 0 && kpi.id === "down" ? STEAM_HOSTS.map(h => `<div class="r13row sub" style="--cols:${cols}">${htile(h)}<span class="nm"><span class="ell mono" style="font:11.5px var(--mono)">${h.host}</span></span>
+        <span class="num r in">${rate(h.d)}</span><span class="share"><b style="width:${h.d / max * 100}%;background:${color(a)};opacity:.6"></b></span>${spark(h.s, kpi.stroke)}</div>`).join("") : "";
+      return row + subs;
+    }).join("");
+    return `${head(kpi, { ...o, group: true })}<div class="lh" style="--cols:${cols}"><span></span><span>app</span><span class="r">${kpi.col}</span><span>share</span><span>60 s</span></div>
+      <div class="rows13">${rows}</div><div class="cfoot"><span>click an app for its hosts · a host opens its drawer</span></div>`;
+  }
+
+  // -- K3: one wide breakdown table, every column, sorted by the clicked KPI.
+  const COLS = "22px minmax(0,1fr) 92px 86px 86px 70px 64px 82px 82px 64px";
+  const HEADS = [["d", "↓ now"], ["u", "↑ now"], ["pk", "packets"], ["avg", "avg pk"], ["hosts", "hosts"], ["td", "today ↓"], ["tu", "today ↑"]];
+  function wide(kpi, o = {}) {
+    const list = sorted(kpi);
+    const cell = (a, key) => {
+      const on = key === kpi.key ? " hi" : "";
+      switch (key) {
+        case "d": return `<span class="num r in${on}">${rate(a.d)}</span>`;
+        case "u": return `<span class="num r out${on}">${rate(a.u)}</span>`;
+        case "pk": return `<span class="num r${on}">${n(a.pk)}/s</span>`;
+        case "avg": return `<span class="num r mute">${avg(a)}</span>`;
+        case "hosts": return `<span class="num r${on}">${a.hosts}</span>`;
+        case "td": return `<span class="num r${on}">${unit(a.td)}</span>`;
+        case "tu": return `<span class="num r${on}">${unit(a.tu)}</span>`;
+      }
+    };
+    const rows = list.map((a, i) => {
+      const flagHot = kpi.id === "pk" && hot(a) ? `<span class="tag13 hot">many small packets</span>`
+        : kpi.id === "talk" && a.fresh ? `<span class="tag13 new nd">+${a.fresh} new host${a.fresh > 1 ? "s" : ""}</span>` : "";
+      const row = `<div class="r13row" style="--cols:${COLS}">${tile(a)}<span class="nm"><span class="ell">${i === 0 && o.expand ? "▾ " : ""}${a.n}${flagHot}</span><small>${a.exe}</small></span>
+        ${HEADS.map(([key]) => cell(a, key)).join("")}${spark(a.s, kpi.stroke, 64)}</div>`;
+      const subs = i === 0 && o.expand ? STEAM_HOSTS.map(h => `<div class="r13row sub" style="--cols:${COLS}">${htile(h)}<span class="nm"><span class="ell" style="font:11.5px var(--mono)">${flag(h.cc)} ${h.host}</span></span>
+        <span class="num r in hi">${rate(h.d)}</span><span class="num r out">${rate(h.u)}</span><span class="num r">${n(h.pk)}/s</span><span class="num r mute">${unit((h.d + h.u) / h.pk)}</span><span></span><span></span><span></span>${spark(h.s, kpi.stroke, 64)}</div>`).join("") : "";
+      return row + subs;
+    }).join("");
+    const lh = `<div class="lh" style="--cols:${COLS}"><span></span><span>app</span>${HEADS.map(([key, label]) => `<span class="r${key === kpi.key ? " sorted" : ""}">${label}${key === kpi.key ? " ▾" : ""}</span>`).join("")}<span>60 s</span></div>`;
+    const when = o.live ? `<span class="stamp13">updating every second</span>` : kpi.today ? `<span class="stamp13">today so far · <b>15:12</b></span>` : `<span class="stamp13">snapshot <b>15:12:04</b></span>`;
+    return `<div class="bk"><div class="bkhead"><span class="chip">breakdown · ${kpi.k} ✕</span>${when}<span class="spacer"></span>
+      <span class="btn">⟳ refresh</span><span class="btn live${o.live ? " on" : ""}"><i></i>live</span><span class="seg"><span class="on">apps</span><span>hosts</span></span></div>
+      ${lh}<div class="rows13">${rows}</div></div>`;
+  }
+
+  const DOWN = KPIS[0];
+  const VARIANTS = [
+    { code: "K1", name: "Popover",
+      note: "A card drops from the number, like a menu: quickest to open and to dismiss (click outside or Esc), and the graph stays in view. Narrow, so it shows one measure (the clicked one) with share and a 60 s trace; Steam is expanded into its hosts. It covers part of the graph, and with live on it can't stay open while you work elsewhere.",
+      draw: light => win(light, title() + kpiRow("down") + graph() + lower() + `<div class="card pop" style="left:20px;--ax:60px">${narrow(DOWN)}</div>`) },
+    { code: "K2", name: "Drawer",
+      note: "The same list in a 420 px drawer from the right, like the host drawer (D1): room for the full list and the hosts of an expanded app, and it can stay open, live, while you watch the graph. Two drawers then share one slot: a host row replaces this one with the host drawer, ‹ comes back.",
+      draw: light => win(light, title() + kpiRow("down") + graph() + lower() + `<div class="card drawer">${narrow(DOWN, { live: true })}</div>`) },
+    { code: "K3", name: "Breakdown in place", pick: true,
+      note: "<b>Why the pick:</b> the apps and hosts panes give way to one wide table with every measure as a column (↓ now, ↑ now, packets, average packet size, hosts, today ↓ / ↑, 60 s), sorted by the number you clicked. One view answers all six KPIs, and the columns side by side are what explain things: Discord barely moves bytes but sends 1,180 packets a second at 62 B each. Clicking another KPI just re-sorts; the chip's ✕ or Esc brings the panes back; the graph stays on top.",
+      draw: light => win(light, title() + kpiRow("down") + graph() + wide(DOWN, { expand: true })) },
+  ];
+  const STATES = [
+    { kpi: KPIS[0], sub: "· Steam expanded to its hosts", o: { expand: true } },
+    { kpi: KPIS[1], sub: "· OneDrive syncing, live on", o: { live: true } },
+    { kpi: KPIS[2], sub: "· today so far, refreshed each minute" },
+    { kpi: KPIS[3], sub: "· today so far" },
+    { kpi: KPIS[4], sub: "· two apps flagged for many small packets" },
+    { kpi: KPIS[5], sub: "· hosts per app, with new ones in the last minute" },
+  ];
+
+  let light = false;
+  function render() {
+    document.getElementById("R13_VARIANTS").innerHTML = VARIANTS.map(v => `<div class="variant">
+      <div class="vhead"><span class="code">${v.code}</span><h2>${v.name}</h2>${v.pick ? `<span class="pickbadge">CLAUDE'S PICK</span>` : ""}</div>
+      <p class="vnote">${v.note}</p>${v.draw(light)}</div>`).join("");
+    document.getElementById("R13_STATES").innerHTML = STATES.map(s => `<div><h4>${s.kpi.k} <span>${s.sub}</span></h4>
+      <div class="win${light ? " light" : ""}" style="height:auto">${kpiRow(s.kpi.id)}${wide(s.kpi, s.o || {})}</div></div>`).join("");
+    document.querySelectorAll("#R13_THEME span").forEach(s => s.classList.toggle("on", (s.dataset.v === "1") === light));
+  }
+  document.querySelectorAll("#R13_THEME span").forEach(s => s.addEventListener("click", () => { light = s.dataset.v === "1"; render(); }));
+  render();
 })();
 </script>
 </body>

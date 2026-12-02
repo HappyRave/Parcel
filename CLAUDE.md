@@ -112,6 +112,19 @@ series (top 4 apps by ↓+↑ get bands, the rest is "other"), apps sorted by �
 hosts (`select_app`). Colours are palette indices (`--c0`…`--c9` in `app.css`); an unnamed host
 gets a grey "?" tile.
 
+KPI breakdown (R13 K3, built 2026-12-02; the owner: "ok go with K3, your picks for the rest", then
+picked "Active in last 60 s" and new hosts against "The last hour"): clicking a KPI swaps the apps
+and hosts panes for `lib/live/Breakdown.svelte`, one table with every measure (↓ / ↑ / packets in
+the newest second, average packet size, hosts, today ↓ / ↑, 60 s trace) sorted by the clicked KPI
+(or a column header). It's a snapshot (`breakdown { by, group }` → `breakdown.rs`, from `Live`'s
+held hour of ticks and `today_usage`, i.e. history's per-app usage since midnight + later ticks);
+⟳ refresh takes another, live re-asks every second. Rows are apps with traffic in the last minute
+(every app with traffic today for today ↓ / ↑), expanding into their hosts, or hosts (apps | hosts);
+a host row opens the host drawer. Hints: "many small packets" (≥ 400 packets in the second averaging
+< 100 B), "+N new hosts" (a host this app reached in the last minute but not in the held hour before,
+shown only once 10 min of earlier ticks exist). Esc closes the drawer or a sheet first, then the
+breakdown.
+
 Windows service (`service.rs`, `runner.rs`): `parcel-service install` registers service `Parcel`
 (automatic start, LocalSystem, restarts 5 s / 30 s / 5 min after a failure, also on an error
 exit) with this exe and the argument `run`, then starts it; `uninstall` stops and deletes it.
@@ -250,14 +263,15 @@ crates/parcel-service   binary; main.rs parses console / install / uninstall / r
                         build tools), delay-loads wpcap.dll, and pins WaitOnAddress /
                         WakeByAddress* to synchronization.lib ahead of pcap's windows-sys 0.36
 src-tauri               keeps one pipe Connection, live.rs builds the Live view, history.rs the
-                        History bars, host.rs the host drawer, settings.rs the saved settings,
+                        History bars, host.rs the host drawer, breakdown.rs the KPI breakdown,
+                        settings.rs the saved settings,
                         icons.rs exe icons and the
                         `icon` URI scheme (in lib.rs), setup.rs the first-run wizard, elevate.rs
                         UAC launches, app_stats.rs Parcel's CPU & RAM monitor (app, WebView2,
                         parcel-service via NtQuerySystemInformation), updater.rs GitHub Releases
                         update checks/installs; emits `live`, `service`, `settings`,
                         `update-progress`; commands `service_state`, `history`, `usage`,
-                        `host_detail`,
+                        `host_detail`, `breakdown`,
                         `select_app`, `set_range`, `map_view`, `flow_view`, `home_presets`,
                         `tray_view`, `open_main`, `resize_tray`, `hide_tray`, `status`,
                         `update_geo`, `clear_history`, `storage`, `get_settings`, `set_settings`,
@@ -271,7 +285,7 @@ src/                    lib/api.ts wraps invoke/listen; lib/dev/mock.ts (fake ba
                         lib/appStats.svelte.ts (2 s app_stats poll + CPU trace helpers);
                         lib/setup/ Setup, Rail (first-run wizard);
                         routes/+page.svelte; lib/chrome/ TitleBar, Settings, UpdateDialog,
-                        AppStatsBar, HistorySize; lib/live/ Kpis, LiveGraph, AppList, HostTable, Tile (Live
+                        AppStatsBar, HistorySize; lib/live/ Kpis, LiveGraph, AppList, HostTable, Breakdown, Tile (Live
                         tab), Apps.svelte (History's tables); lib/history/ History (bars +
                         tables), HistoryGraph; lib/host/ HostDrawer, HostGraph,
                         drawer.svelte.ts (open host, scope, jump focus)

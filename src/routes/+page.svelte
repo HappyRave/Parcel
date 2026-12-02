@@ -8,6 +8,7 @@
     selectApp,
     serviceState,
     setupView,
+    type BreakdownBy,
     type LiveView,
     type ServiceState,
   } from "$lib/api";
@@ -20,11 +21,12 @@
   import Flow from "$lib/flow/Flow.svelte";
   import Map from "$lib/map/Map.svelte";
   import AppList from "$lib/live/AppList.svelte";
+  import Breakdown from "$lib/live/Breakdown.svelte";
   import HostTable from "$lib/live/HostTable.svelte";
   import Kpis from "$lib/live/Kpis.svelte";
   import LiveGraph from "$lib/live/LiveGraph.svelte";
   import HostDrawer from "$lib/host/HostDrawer.svelte";
-  import { followScope, openHost } from "$lib/host/drawer.svelte";
+  import { drawer, followScope, openHost } from "$lib/host/drawer.svelte";
   import { followSettings } from "$lib/settings.svelte";
   import { checkForUpdates, dismissOffer, skipOffer, updates } from "$lib/updates.svelte";
 
@@ -34,6 +36,8 @@
   let service = $state<ServiceState>({ state: "connecting" });
   let live = $state<LiveView | null>(null);
   let settingsOpen = $state(false);
+  /** The KPI whose breakdown replaces the apps and hosts panes (R13 K3). */
+  let detail = $state<BreakdownBy | null>(null);
   /** The first-run wizard ("all"), or one step opened from a banner; null: the app. */
   let wizard = $state<"all" | "service" | "npcap" | null>(null);
 
@@ -98,6 +102,15 @@
   });
 </script>
 
+<svelte:window
+  onkeydowncapture={(e) => {
+    // Sheets and the host drawer take Esc first (captured here before their own handlers run).
+    if (e.key === "Escape" && detail && drawer.host === null && !settingsOpen && !updates.offer) {
+      detail = null;
+    }
+  }}
+/>
+
 <div class="app">
   <TitleBar tabs={wizard ? [] : tabs} bind:tab {service} {settingsOpen} onsettings={() => (settingsOpen = !settingsOpen)} />
   {#if settingsOpen}
@@ -125,18 +138,22 @@
     <Setup only={wizard === "all" ? null : wizard} onclose={() => (wizard = null)} />
   {:else if tab === "Live"}
     {#if live}
-      <Kpis kpis={live.kpis} />
+      <Kpis kpis={live.kpis} open={detail} onpick={(by) => (detail = detail === by ? null : by)} />
       <LiveGraph graph={live.graph} range={live.range} end={live.end} paused={live.paused} />
-      <div class="lower">
-        <AppList apps={live.apps} selected={live.selected} range={live.range} onpick={(path) => selectApp(path)} />
-        <HostTable
-          hosts={live.hosts}
-          app={selectedName}
-          packets={npcap}
-          range={live.range}
-          onpick={(host) => openHost(host, { kind: "range", range: liveRange })}
-        />
-      </div>
+      {#if detail}
+        <Breakdown by={detail} onsort={(by) => (detail = by)} onclose={() => (detail = null)} />
+      {:else}
+        <div class="lower">
+          <AppList apps={live.apps} selected={live.selected} range={live.range} onpick={(path) => selectApp(path)} />
+          <HostTable
+            hosts={live.hosts}
+            app={selectedName}
+            packets={npcap}
+            range={live.range}
+            onpick={(host) => openHost(host, { kind: "range", range: liveRange })}
+          />
+        </div>
+      {/if}
     {:else}
       <p class="todo">Waiting for the service…</p>
     {/if}
