@@ -38,15 +38,46 @@ type HostLines = {
 
 /**
  * A host row's two lines and tooltip. LAN and loopback rows (they carry addresses) read
- * `Living Room` over `Sonos · mDNS · 192.168.1.19`; others the service over the host.
+ * `Living Room` over `mDNS · 192.168.1.19`; others the service over the host.
  */
 export function hostLines(h: HostLines): { title: string; detail: string | null; tip: string } {
   if (h.addrs.length) {
-    const detail = [h.maker, h.port, h.addrs[0]].filter(Boolean).join(" · ");
+    const detail = [h.port, h.addrs[0]].filter(Boolean).join(" · ");
     return { title: h.device ?? h.service ?? h.addrs[0], detail, tip: h.addrs.join("\n") };
   }
   const title = h.service ?? h.host;
   return { title, detail: title !== h.host ? h.host : null, tip: h.host };
+}
+
+type LocalHost = { service: string | null; device: string | null; maker: string | null; addrs: string[] };
+
+/** R11 A: where a local row sits (This PC, Router, Multicast, Link-local, LAN); null for remote hosts. */
+export function localPlace(h: LocalHost): string | null {
+  if (h.service !== "Local network") {
+    return null;
+  }
+  if (h.maker === "This PC") {
+    return "This PC";
+  }
+  if (h.device === "Router") {
+    return "Router";
+  }
+  const addr = h.addrs[0] ?? "";
+  if (/^(22[4-9]|23\d)\.|^255\.255\.255\.255$|^ff/i.test(addr)) {
+    return "Multicast";
+  }
+  if (/^169\.254\.|^fe[89ab]/i.test(addr)) {
+    return "Link-local";
+  }
+  return "LAN";
+}
+
+/** The network column: `AS15169 Google LLC`, or a local row's maker. */
+export function hostNetwork(h: LocalHost & { asn: number | null; network: string | null }): string {
+  if (localPlace(h)) {
+    return h.maker ?? "—";
+  }
+  return h.asn ? `AS${h.asn} ${h.network ?? ""}` : "";
 }
 
 const MONTHS =["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

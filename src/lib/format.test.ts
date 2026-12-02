@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { bytes, count, dayLabel, daySpan, hostLines, monthLabel, parts, rate } from "./format";
+import { bytes, count, dayLabel, daySpan, hostLines, localPlace, monthLabel, parts, rate } from "./format";
 
 describe("hostLines", () => {
   const none = { device: null, maker: null, port: null, addrs: [] as string[] };
 
-  it("reads LAN rows as device over maker · port · address", () => {
+  it("reads LAN rows as device over port · address", () => {
     const h = { ...none, host: "5c:aa:fd:01:02:03", service: "Local network", device: "Living Room", maker: "Sonos", port: "mDNS", addrs: ["192.168.1.19", "fe80::19"] };
-    expect(hostLines(h)).toEqual({ title: "Living Room", detail: "Sonos · mDNS · 192.168.1.19", tip: "192.168.1.19\nfe80::19" });
+    expect(hostLines(h)).toEqual({ title: "Living Room", detail: "mDNS · 192.168.1.19", tip: "192.168.1.19\nfe80::19" });
   });
 
   it("falls back to the service for an unnamed LAN row", () => {
@@ -18,6 +18,30 @@ describe("hostLines", () => {
   it("reads other rows as service over host", () => {
     expect(hostLines({ ...none, host: "www.youtube.com", service: "YouTube" })).toEqual({ title: "YouTube", detail: "www.youtube.com", tip: "www.youtube.com" });
     expect(hostLines({ ...none, host: "1.2.3.4", service: null }).detail).toBeNull();
+  });
+});
+
+describe("localPlace", () => {
+  const lan = { service: "Local network", device: null, maker: null, addrs: [] as string[] };
+
+  it("leaves remote hosts alone", () => {
+    expect(localPlace({ ...lan, service: "YouTube", addrs: ["142.250.1.1"] })).toBeNull();
+  });
+
+  it("names loopback and the router first", () => {
+    expect(localPlace({ ...lan, device: "node.exe", maker: "This PC", addrs: ["127.0.0.1"] })).toBe("This PC");
+    expect(localPlace({ ...lan, device: "Router", maker: "TP-Link", addrs: ["192.168.1.1"] })).toBe("Router");
+  });
+
+  it("reads the rest from the first address", () => {
+    expect(localPlace({ ...lan, addrs: ["224.0.0.251"] })).toBe("Multicast");
+    expect(localPlace({ ...lan, addrs: ["239.255.255.250"] })).toBe("Multicast");
+    expect(localPlace({ ...lan, addrs: ["255.255.255.255"] })).toBe("Multicast");
+    expect(localPlace({ ...lan, addrs: ["ff02::fb"] })).toBe("Multicast");
+    expect(localPlace({ ...lan, addrs: ["fe80::1c2:9aff:fe31:7d10"] })).toBe("Link-local");
+    expect(localPlace({ ...lan, addrs: ["169.254.10.2"] })).toBe("Link-local");
+    expect(localPlace({ ...lan, addrs: ["192.168.1.20", "fe80::20"] })).toBe("LAN");
+    expect(localPlace({ ...lan, addrs: [] })).toBe("LAN");
   });
 });
 

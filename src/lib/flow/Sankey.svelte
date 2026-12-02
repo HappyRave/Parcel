@@ -10,6 +10,7 @@
     type FlowView,
   } from "$lib/api";
   import { bytes } from "$lib/format";
+  import Flag from "$lib/live/Flag.svelte";
   import Tile from "$lib/live/Tile.svelte";
 
   let {
@@ -196,7 +197,9 @@
     >
       <span class="rlabel">
         {#if view.group === "countries" && n.iconKey}
-          <span class="stamp">{n.iconKey}</span>
+          <Flag code={n.iconKey} />
+        {:else if view.group === "countries" && n.id === "Local network"}
+          <Flag title="Local network" />
         {:else}
           <Tile label={n.isOther ? "?" : n.name} color={n.color} icon={view.group === "services" && n.iconKey ? siteIcon(n.iconKey) : null} />
         {/if}

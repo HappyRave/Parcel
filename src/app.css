@@ -176,19 +176,6 @@ body {
   min-width: 0;
 }
 
-/* R2 P2: postage-stamp country codes, straight. */
-.stamp {
-  font: 700 10px var(--mono);
-  letter-spacing: 0.5px;
-  padding: 1px 4px;
-  color: var(--kraft);
-  border: 1.5px dotted var(--kraft);
-  border-radius: 2px;
-  display: inline-block;
-  line-height: 13px;
-  flex: none;
-}
-
 .listhead {
   display: flex;
   align-items: center;

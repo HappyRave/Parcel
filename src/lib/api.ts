@@ -407,6 +407,9 @@ export interface FlowHostRow {
   city: string | null;
   appName: string;
   network: string | null;
+  device: string | null;
+  maker: string | null;
+  addrs: string[];
   packets: number;
   down: number;
   up: number;
@@ -435,6 +438,9 @@ export interface TrayHost {
   service: string | null;
   color: number | null;
   country: string | null;
+  device: string | null;
+  maker: string | null;
+  addrs: string[];
   down: number;
   up: number;
 }

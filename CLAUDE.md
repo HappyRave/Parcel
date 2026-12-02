@@ -148,7 +148,11 @@ exists in `brands.json`.
 LAN devices (built 2026-12-01; the owner asked for all five sources and picked "A: name first",
 "Embed in repo", "Merge" and loopback "Include it"): LAN-side hosts and neighbour-table addresses
 (public IPv6 too) keep service "Local network" (Map / Flow grouping) and add `HostRate.device` /
-`maker` / `port` / `addrs`; the host tables read `device` over "maker · port · first address".
+`maker` / `port` / `addrs`; the host tables read `device` over "port · first address", and
+(R11 A, decided 2026-12-02, the owner: "I prefer A") location shows a house-in-a-flag (`Flag.svelte`
+without a code, flag-sized; R12 H1, the owner: "go with your pick": home at night in dark, by day in light) plus `format.ts` `localPlace` (This PC / Router / Multicast /
+Link-local / LAN, from `maker`, `device` and the first address), network the maker. Same in History's
+tables, the host drawer, Flow's inspector and Countries node, and the tray.
 `lan.rs` keys a device by MAC (so its IPv4, `fe80::` and EUI-64 addresses are one row), names it
 "Router" (default gateway), else its best name (mDNS instance > mDNS host > NetBIOS > PTR >
 LLMNR, serials and MAC-like names dropped by `announce::readable`), else "<maker> device".
@@ -378,7 +382,9 @@ Design rounds live on `design/lab/index.html` (`design-round` skill), never deci
   - Theme, the owner: "T2": dark + light, following the Windows setting. Every screen is designed and
     checked in both.
   - Parcel touches, the owner: "P2": postage-stamp country codes (straight, not tilted), parcels moving
-    on the Map tab only, no tracking numbers.
+    on the Map tab only, no tracking numbers. Country stamps reversed 2026-12-02, the owner:
+    "replace all the country badge ( [US], [BE] etc) by small flags" (`lib/live/Flag.svelte`,
+    `flag-icons` SVGs bundled; Windows doesn't render flag emoji).
   - Mini mode, the owner: "M3": a tray flyout with current speed, a 60 s graph and the top apps; closes
     on click-away. No always-on-top mini window.
 

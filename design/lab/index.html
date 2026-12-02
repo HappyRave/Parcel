@@ -937,6 +937,86 @@ because Windows doesn't render flag emoji.</p>
     </ol>
   </div>
 </section>
+
+<!-- ============================================================ R11 -->
+<style>
+.r11 .win { width: 1258px; }
+.r11 .hrow { grid-template-columns: 22px minmax(0, 1.7fr) 190px minmax(0, 1fr) 80px 76px 70px 70px; border-bottom-color: #1b1e23; }
+.r11 .light .hrow { border-bottom-color: #ebe6dc; }
+.r11 .hrow.lan { box-shadow: inset 2px 0 0 #3a3f48; }
+.r11 .light .hrow.lan { box-shadow: inset 2px 0 0 #d8d1c2; }
+.r11 .ic.let { color: #fff; }
+.r11 .flag { height: 11px; width: 14.67px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); flex: none; }
+.r11 .house { width: 14px; height: 12px; flex: none; color: var(--kraft); }
+.r11 .mono { font: 11px var(--mono); }
+.r11 .home { color: var(--mute); }
+.r11 .facts { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mute); }
+.r11 .facts b { color: var(--ink); font-weight: 600; }
+.r11 .facts .k { font: 11px var(--mono); color: var(--dim); text-transform: lowercase; }
+.r11 .facts > span { display: inline-flex; gap: 6px; align-items: center; }
+</style>
+<section class="round r3 r10 r11" id="R11">
+  <h1>R11 <small>· Location and network for local hosts</small></h1>
+  <p class="lede">Local rows (router, LAN devices, multicast, loopback) leave <b>location</b> and <b>network</b> empty today and squeeze
+  "maker · port · address" under the name. Three ways to fill both columns; every variant moves the details out, so the name line keeps
+  only <b>port · address</b>. Same mock in each: a host table mixing remote and local rows (local rows marked by a faint left edge for this page only),
+  then the host drawer's facts line for the router. Fields with a <span class="nd">dotted amber underline</span> need new data from the service.</p>
+  <div class="labels">
+    <span class="tag decided">decided: R1 Live layout · R6 I3 plates · R10 D1 drawer · T2 + L1 Paper · flags replace P2 stamps (2026-12-02)</span>
+    <span class="tag decided">2026-12-02, owner: "I don't like that the location and network fields are kept empty for local traffic"</span>
+    <span class="tag pick">Claude's pick: A</span>
+    <span class="tag decided">verdict 2026-12-02, owner: "I prefer A" · "a house inside a flag" with "the exact same dimension as the other flags" (drawn below)</span>
+    <span class="tag pick">not answered, Claude's picks: name line keeps port · address only · same treatment everywhere</span>
+    <span class="tag decided">built 2026-12-02</span>
+    <span class="tag placeholder">placeholder: mock hosts, devices and traffic · letter tiles stand in for favicons</span>
+  </div>
+  <div class="r9ctl"><span class="r9seg" id="R11_THEME"><span data-v="0">dark</span><span data-v="1">light</span></span></div>
+  <div id="R11_VARIANTS"></div>
+  <div class="questions">
+    <h2>Open questions</h2>
+    <ol>
+      <li><b>Variant:</b> A kind + maker (Claude's pick), B home anchor, or C addressing?</li>
+      <li><b>Name line:</b> keep only "port · address" under the name once the maker moves out (as drawn), or keep the maker there too?</li>
+      <li><b>Everywhere:</b> same treatment in the Flow inspector, History's tables, the host drawer and the tray flyout (as drawn for the drawer)?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============================================================ R12 -->
+<style>
+.r12 .hf { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.r12 .pane { padding: 16px; display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+.r12 .big { width: 128px; height: 96px; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); display: block; }
+.r12 .rows { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.r12 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 6px 4px; border-bottom: 1px solid #1b1e23; font-size: 13px; align-items: center; }
+.r12 .light .row { border-bottom-color: #ebe6dc; }
+.r12 .row:last-child { border-bottom: 0; }
+.r12 .loc { display: flex; gap: 6px; align-items: center; }
+.r12 .flag { height: 11px; width: 14.67px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); flex: none; display: block; }
+.r12 .x2 .flag { height: 22px; width: 29.33px; border-radius: 3px; }
+.r12 .x2 { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.r12 .th { font: 11px var(--mono); color: var(--dim); margin-bottom: 4px; }
+.r12 .reject { opacity: .75; }
+</style>
+<section class="round r3 r12" id="R12">
+  <h1>R12 <small>· Home flag</small></h1>
+  <p class="lede">The house-in-a-flag that marks local rows (R11 A). The built one, kraft brown in both themes, reads as "moka" and is out.
+  Each proposal now has its own dark and light version. Every card shows it magnified, at 2× next to real flags, and at its real size (11 px tall,
+  4:3, like every flag) in host rows between Belgium and the Netherlands.</p>
+  <div class="labels">
+    <span class="tag decided">decided: R11 A house in a flag, "the exact same dimension as the other flags" · T2 + L1 Paper</span>
+    <span class="tag decided">2026-12-02, owner: "moka brown is ugly" · "I'm okay with having a different home flag on the dark and light theme"</span>
+    <span class="tag pick">Claude's pick: H1</span>
+    <span class="tag decided">verdict 2026-12-02, owner: "go with your pick" · H1, light sky deepened to #7cc4ec · built 2026-12-02</span>
+  </div>
+  <div id="R12_VARIANTS"></div>
+  <div class="questions">
+    <h2>Open questions</h2>
+    <ol>
+      <li><b>Flag:</b> H1 night / day (Claude's pick), H2 paper plate, H3 sky and lawn, H4 slate, H5 teal, or H6 line art? Or a mix (one variant's dark with another's light)?</li>
+    </ol>
+  </div>
+</section>
 </div>
 
 <script>
@@ -3161,6 +3241,138 @@ const R9_DATA = [{"label":"flat-ish \u00b7 22:03, 5 min","bands":[{"name":"Hue S
   }
   document.querySelectorAll("#R10_THEME span").forEach(s => s.addEventListener("click", () => { light = s.dataset.v === "1"; render(); }));
   render();
+})();
+</script>
+<script id="r11">
+(() => {
+  const flag = cc => `<img class="flag" src="../../node_modules/flag-icons/flags/4x3/${cc.toLowerCase()}.svg" alt="${cc}">`;
+  const house = `<svg class="flag" viewBox="0 0 16 12"><rect width="16" height="12" style="fill:var(--kraft)"/><path d="M8 2.1 12.9 6.3h-1.4V10H9.1V7.6H6.9V10H4.5V6.3H3.1Z" fill="#f4f1ea"/></svg>`;
+  const tile = (L, bg) => `<span class="ic let" style="background:${bg}">${L}</span>`;
+  function spark(seed) {
+    let s = seed * 9301 + 49297;
+    const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    const v = Array.from({ length: 60 }, (_, i) => r() * 0.4 + (r() > 0.9 ? r() : 0));
+    const m = Math.max(...v);
+    return `<svg width="64" height="16"><polyline points="${v.map((x, i) => `${(i / 59 * 64).toFixed(1)},${(15 - x / m * 13).toFixed(1)}`).join(" ")}" fill="none" style="stroke:var(--in)" stroke-width="1.2"/></svg>`;
+  }
+
+  // Remote rows stay as built. Local rows carry what HostRate already has (device, maker, port, addrs) plus a kind.
+  const ROWS = [
+    { svc: "YouTube", host: "rr3---sn-5hne6nzk.googlevideo.com", L: "Y", bg: "#e5413a", cc: "US", city: "Mountain View", net: "AS15169 Google LLC", pk: "130,528", d: "170 MB", u: "6.8 MB", s: 3 },
+    { lan: true, kind: "Router", dev: "Router", L: "R", bg: "#6b707a", maker: "TP-Link", port: "DNS", addr: "192.168.1.1", scope: "192.168.1.0/24", adapter: "Wi-Fi", pk: "2,510", d: "3.3 MB", u: "131 KB", s: 4 },
+    { svc: "Google", host: "www.google.com", L: "G", bg: "#4285f4", cc: "BE", city: "Saint-Ghislain", net: "AS15169 Google LLC", pk: "20,081", d: "26.1 MB", u: "1.0 MB", s: 5 },
+    { lan: true, kind: "LAN", dev: "DiskStation", L: "D", bg: "#3d6e9e", maker: "Synology", port: "HTTPS 5001", addr: "192.168.1.20", scope: "192.168.1.0/24", adapter: "Wi-Fi", pk: "1,904", d: "2.2 MB", u: "88 KB", s: 6 },
+    { lan: true, kind: "This PC", dev: "Node.js JavaScript Runtime", L: "N", bg: "#5f8a4a", maker: "This PC", port: "5173", addr: "127.0.0.1", scope: "127.0.0.0/8", adapter: "Loopback", pk: "n/a", d: "1.4 MB", u: "212 KB", s: 7 },
+    { lan: true, kind: "LAN", dev: "Living Room TV", L: "L", bg: "#8a5fb0", maker: "Google", port: "Cast 8009", addr: "192.168.1.34", scope: "192.168.1.0/24", adapter: "Wi-Fi", pk: "640", d: "412 KB", u: "96 KB", s: 8 },
+    { svc: "GitHub", host: "github.githubassets.com", L: "G", bg: "#24292f", cc: "NL", city: "Amsterdam", net: "AS54113 Fastly, Inc.", pk: "37,652", d: "48.9 MB", u: "2.0 MB", s: 9 },
+    { lan: true, kind: "Link-local", dev: "Pixel 8", L: "P", bg: "#4a8a86", maker: "private MAC", port: "LLMNR", addr: "fe80::1c2:9aff:fe31:7d10", scope: "fe80::/64", adapter: "Wi-Fi", pk: "52", d: "8.1 KB", u: "2.4 KB", s: 10 },
+    { lan: true, kind: "Multicast", dev: "224.0.0.251", L: "?", bg: "#6b707a", maker: null, port: "mDNS", addr: "224.0.0.251", scope: "224.0.0.0/4", adapter: "Wi-Fi", pk: "118", d: "21.6 KB", u: "9.8 KB", s: 11 },
+  ];
+
+  const VARIANTS = [
+    { code: "A", name: "Kind + maker", pick: true,
+      note: "<b>Why the pick:</b> each column answers its own question again: <b>location</b> says where on your side it sits (a house mark, in place of a flag, then This PC / Router / LAN / Link-local / Multicast), <b>network</b> says whose box it is (the maker from the MAC, \"private MAC\", or This PC). Everything comes from data the service already sends; the name line drops to port · address.",
+      loc: r => `${house}<span class="ell">${r.kind}</span>`,
+      net: r => r.maker ?? "—",
+      fact: r => [`<span>${house}<b>${r.kind}</b></span>`, `<span><span class="k">maker</span><b>${r.maker}</b></span>`] },
+    { code: "B", name: "Home anchor",
+      note: "Location is your home pin (the Map's home, set from region / timezone or by you): its flag and city, then \"· home\" in grey; network reads \"LAN · maker\". Local rows line up with remote ones and sort into the same places as Belgium's rows. The catch: a router row that says Saint-Ghislain can read as if the traffic left the house.",
+      loc: r => `${flag("BE")}<span class="ell">Saint-Ghislain <span class="home">· home</span></span>`,
+      net: r => r.kind === "This PC" ? "This PC" : `LAN${r.maker ? ` · ${r.maker}` : ""}`,
+      fact: r => [`<span>${flag("BE")}<b>Saint-Ghislain</b><span class="home">· home</span></span>`, `<span>LAN · <b>${r.maker}</b></span>`] },
+    { code: "C", name: "Addressing",
+      note: "Location is the address scope (the subnet the device sits in, 127.0.0.0/8, fe80::/64, 224.0.0.0/4), network is the adapter it came through (Wi-Fi, Ethernet, vEthernet (WSL), Loopback). Most technical: good for spotting VPN or WSL traffic, says least to someone who isn't a network person. The adapter needs new data from the service (a host's adapter isn't kept yet).",
+      loc: r => `<span class="ell mono">${r.scope}</span>`,
+      net: r => `<span class="nd">${r.adapter}</span>`,
+      fact: r => [`<span><span class="k">subnet</span><b class="mono">${r.scope}</b></span>`, `<span><span class="k">adapter</span><b class="nd">${r.adapter}</b></span>`] },
+  ];
+
+  function row(r, v) {
+    if (!r.lan) {
+      return `<div class="hrow">${tile(r.L, r.bg)}<div class="svc ell"><b class="ell">${r.svc}</b><span class="ell">${r.host}</span></div>
+        <div class="loc">${flag(r.cc)}<span class="ell">${r.city}</span></div><div class="ell mute">${r.net}</div>
+        <div class="num r">${r.pk}</div><div class="num r in">${r.d}</div><div class="num r out">${r.u}</div>${spark(r.s)}</div>`;
+    }
+    return `<div class="hrow lan">${tile(r.L, r.bg)}<div class="svc ell"><b class="ell">${r.dev}</b><span class="ell">${r.port} · ${r.addr}</span></div>
+      <div class="loc">${v.loc(r)}</div><div class="ell mute">${v.net(r)}</div>
+      <div class="num r">${r.pk}</div><div class="num r in">${r.d}</div><div class="num r out">${r.u}</div>${spark(r.s)}</div>`;
+  }
+  function draw(v, light) {
+    const router = ROWS[1];
+    return `<div class="win${light ? " light" : ""}">
+      <div class="listhead"><span>google chrome is talking to</span><span class="spacer"></span><span>sorted by ↓</span></div>
+      <div class="hrow head"><span></span><span>service · host</span><span>location</span><span>network</span><span class="r">packets</span><span class="r">↓</span><span class="r">↑</span><span>60 s</span></div>
+      ${ROWS.map(r => row(r, v)).join("")}
+      <div class="facts"><span class="k">host drawer · router</span>${v.fact(router).join("")}<span>MAC <b class="mono">a4:2b:b0:3c:11:e2</b></span><span>first seen <b>3 Nov</b></span><span>ports <b>DNS 53 udp</b></span></div></div>`;
+  }
+
+  let light = false;
+  function render() {
+    document.getElementById("R11_VARIANTS").innerHTML = VARIANTS.map(v => `<div class="variant">
+      <div class="vhead"><span class="code">${v.code}</span><h2>${v.name}</h2>${v.pick ? `<span class="pickbadge">CLAUDE'S PICK</span>` : ""}</div>
+      <p class="vnote">${v.note}</p>${draw(v, light)}</div>`).join("");
+    document.querySelectorAll("#R11_THEME span").forEach(s => s.classList.toggle("on", (s.dataset.v === "1") === light));
+  }
+  document.querySelectorAll("#R11_THEME span").forEach(s => s.addEventListener("click", () => { light = s.dataset.v === "1"; render(); }));
+  render();
+})();
+</script>
+<script id="r12">
+(() => {
+  const real = cc => `<img class="flag" src="../../node_modules/flag-icons/flags/4x3/${cc}.svg" alt="${cc.toUpperCase()}">`;
+  const HOUSE = "M8 2.1 12.9 6.3h-1.4V10H9.1V7.6H6.9V10H4.5V6.3H3.1Z";
+  const ROOF = "M8 2.1 12.9 6.3H3.1Z";
+  const svg = (inner, cls = "flag") => `<svg class="${cls}" viewBox="0 0 16 12">${inner}</svg>`;
+  const solid = (bg, ink) => `<rect width="16" height="12" fill="${bg}"/><path d="${HOUSE}" fill="${ink}"/>`;
+  const cottage = (roof, door, win) =>
+    `<rect x="4.5" y="6.2" width="7" height="3.8" fill="#fff"/><path d="${ROOF}" fill="${roof}"/>` +
+    `<rect x="6.9" y="7.6" width="2.2" height="2.4" fill="${door}"/><rect x="9.6" y="7.1" width="1.2" height="1.1" fill="${win}"/>`;
+
+  const VARIANTS = [
+    { code: "H0", name: "Kraft (built, rejected)", reject: true,
+      note: "What's in the app now, for reference: kraft brown with a paper house, the same in both themes.",
+      dark: solid("#c8955a", "#f4f1ea"), light: solid("#a4702f", "#f4f1ea") },
+    { code: "H1", name: "Night / day", pick: true,
+      note: "<b>Why the pick:</b> the theme switch becomes part of the joke. Dark is home at night (navy sky, a few stars, one lit window); light is home by day (sky blue, sun, red roof, white walls). It looks like no real country's flag, reads as \"home\" at 11 px, and gives the app a bit of the playfulness it's allowed.",
+      dark: `<rect width="16" height="12" fill="#1d2a4a"/><circle cx="2.6" cy="2.5" r=".45" fill="#e9e6df"/><circle cx="5.1" cy="1.5" r=".3" fill="#e9e6df"/><circle cx="13.6" cy="2.3" r=".4" fill="#e9e6df"/><path d="${HOUSE}" fill="#d9dce3"/><rect x="9.6" y="7.1" width="1.2" height="1.1" fill="#f2c14e"/>`,
+      light: `<rect width="16" height="12" fill="#7cc4ec"/><circle cx="13.4" cy="2.5" r="1.2" fill="#f7c948"/>${cottage("#d9553f", "#7a5232", "#7cc4ec")}` },
+    { code: "H2", name: "Paper plate",
+      note: "The I3 icon plate (paper in dark, white with a line in light) with an ink house: same family as the favicon tiles beside it. Calm and neutral; at 11 px it's mostly a light rectangle, the quietest of the set.",
+      dark: solid("#f4f1ea", "#2a2e36"), light: solid("#ffffff", "#1d1f23") },
+    { code: "H3", name: "Sky and lawn",
+      note: "A two-band flag: sky over a strip of lawn, the house standing on it. Dark has a dusk sky and dark grass; light is bright day with a red roof. Most like a real flag in shape, which is the point and the risk.",
+      dark: `<rect width="16" height="12" fill="#24406a"/><rect y="9.6" width="16" height="2.4" fill="#2f6a3f"/><path d="${HOUSE}" fill="#f4f1ea"/>`,
+      light: `<rect width="16" height="12" fill="#a8dcf6"/><rect y="9.6" width="16" height="2.4" fill="#6cc05a"/>${cottage("#d9553f", "#7a5232", "#a8dcf6")}` },
+    { code: "H4", name: "Slate",
+      note: "Neutral grey-blue field, house in the opposite tone. Never clashes with anything, never stands out; close to the grey the app uses for \"other\" and unknown hosts, so it can read as \"no data\".",
+      dark: solid("#4a5160", "#eef0f3"), light: solid("#d5dae1", "#4a5160") },
+    { code: "H5", name: "Teal",
+      note: "The app's own download teal, house in white. Clearly Parcel's mark, but teal already means ↓ download in every number and graph, so a teal flag could read as traffic.",
+      dark: solid("#1f7a72", "#e9fbf8"), light: solid("#0e9488", "#ffffff") },
+    { code: "H6", name: "Line art",
+      note: "No field: the flag's outline with a house drawn in the text colour. Lightest touch, matches the UI's line icons; next to full-colour flags it looks empty, like a flag that failed to load.",
+      dark: `<path d="M3.4 6.3 8 2.4l4.6 3.9M4.6 5.4V10h6.8V5.4M7 10V7.7h2V10" fill="none" stroke="#e9e6df" stroke-width=".9" stroke-linejoin="round"/>`,
+      light: `<path d="M3.4 6.3 8 2.4l4.6 3.9M4.6 5.4V10h6.8V5.4M7 10V7.7h2V10" fill="none" stroke="#1d1f23" stroke-width=".9" stroke-linejoin="round"/>` },
+  ];
+
+  function pane(v, light) {
+    const home = svg(light ? v.light : v.dark);
+    const rows = [
+      [real("be"), "Saint-Ghislain", "AS15169 Google LLC"],
+      [home, "Router", "TP-Link"],
+      [real("nl"), "Amsterdam", "AS54113 Fastly, Inc."],
+      [home, "This PC", "This PC"],
+      [real("us"), "Mountain View", "AS15169 Google LLC"],
+    ].map(([f, c, n]) => `<div class="row"><span class="loc">${f}<span>${c}</span></span><span class="mute ell">${n}</span></div>`).join("");
+    return `<div class="win${light ? " light" : ""}"><div class="pane">
+      <div>${svg(light ? v.light : v.dark, "big")}</div>
+      <div style="min-width:0"><div class="th">${light ? "light · L1 Paper" : "dark"}</div><div class="rows">${rows}</div>
+        <div class="x2">${real("be")}${real("de")}${home}${real("fr")}${real("jp")}${real("gb")}</div></div></div></div>`;
+  }
+
+  document.getElementById("R12_VARIANTS").innerHTML = VARIANTS.map(v => `<div class="variant${v.reject ? " reject" : ""}">
+    <div class="vhead"><span class="code">${v.code}</span><h2>${v.name}</h2>${v.pick ? `<span class="pickbadge">CLAUDE'S PICK</span>` : ""}</div>
+    <p class="vnote">${v.note}</p><div class="hf">${pane(v, false)}${pane(v, true)}</div></div>`).join("");
 })();
 </script>
 </body>

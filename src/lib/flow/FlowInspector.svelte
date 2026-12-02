@@ -1,6 +1,7 @@
 <script lang="ts">
   import { appIcon, RANGES, siteIcon, type FlowDetail, type FlowGroup, type Range } from "$lib/api";
-  import { bytes, count } from "$lib/format";
+  import { bytes, count, localPlace } from "$lib/format";
+  import Flag from "$lib/live/Flag.svelte";
   import Tile from "$lib/live/Tile.svelte";
   import { drawer, openHost } from "$lib/host/drawer.svelte";
 
@@ -22,7 +23,9 @@
         <span class="ell">{detail.leftLabel}</span>
         <span class="mute">→</span>
         {#if group === "countries" && detail.rightIcon}
-          <span class="stamp">{detail.rightIcon}</span>
+          <Flag code={detail.rightIcon} />
+        {:else if group === "countries" && detail.rightLabel === "Local network"}
+          <Flag title="Local network" />
         {:else if group === "services" && detail.rightIcon}
           <Tile label={detail.rightLabel} color={detail.rightColor} icon={siteIcon(detail.rightIcon)} />
         {/if}
@@ -37,6 +40,7 @@
     </div>
     <div class="rows">
       {#each detail.hosts as h (`${h.appName}:${h.host}`)}
+        {@const place = localPlace(h)}
         <div
           class="drow pick"
           data-host
@@ -51,8 +55,13 @@
           <span class="num in">{bytes(h.down)}</span>
           <div class="sub">
             <span class="loc">
-              {#if h.country}<span class="stamp">{h.country}</span>{/if}
-              <span class="ell">{h.city ?? "Local"}{#if h.network} · {h.network}{/if}</span>
+              {#if place}
+                <Flag title={place} />
+                <span class="ell">{place}{#if h.maker} · {h.maker}{/if}</span>
+              {:else}
+                {#if h.country}<Flag code={h.country} />{/if}
+                <span class="ell">{h.city ?? "Unlocated"}{#if h.network} · {h.network}{/if}</span>
+              {/if}
             </span>
             <span class="num pk">{packets ? `${count(h.packets)} pk` : "n/a"}</span>
           </div>

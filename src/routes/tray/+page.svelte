@@ -14,8 +14,9 @@
     type ServiceState,
     type TrayView,
   } from "$lib/api";
-  import { bytes, rate } from "$lib/format";
+  import { bytes, localPlace, rate } from "$lib/format";
   import { followSettings, settings } from "$lib/settings.svelte";
+  import Flag from "$lib/live/Flag.svelte";
   import Tile from "$lib/live/Tile.svelte";
 
   const W = 378;
@@ -169,6 +170,7 @@
           {#if open}
             <div class="peek">
               {#each a.hosts as h (h.host)}
+                {@const place = localPlace(h)}
                 <div class="peekrow">
                   <Tile label={h.service ?? "?"} color={h.color} icon={siteIcon(h.service)} />
                   <span class="ell">
@@ -177,8 +179,10 @@
                       <span class="mute num"> {h.host}</span>
                     {/if}
                   </span>
-                  {#if h.country}
-                    <span class="stamp">{h.country}</span>
+                  {#if place}
+                    <Flag title={place} />
+                  {:else if h.country}
+                    <Flag code={h.country} />
                   {:else}
                     <span></span>
                   {/if}

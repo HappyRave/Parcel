@@ -66,6 +66,10 @@ pub struct TrayHost {
     pub service: Option<String>,
     pub color: Option<u8>,
     pub country: Option<String>,
+    /// LAN and loopback rows: see `HostRate`.
+    pub device: Option<String>,
+    pub maker: Option<String>,
+    pub addrs: Vec<String>,
     pub down: u64,
     pub up: u64,
 }
@@ -98,6 +102,9 @@ pub fn build_view(live: &Live) -> TrayView {
                     color: h.service.as_deref().and_then(color_of),
                     service: h.service,
                     country: h.country,
+                    device: h.device,
+                    maker: h.maker,
+                    addrs: h.addrs,
                     down: h.down,
                     up: h.up,
                 })

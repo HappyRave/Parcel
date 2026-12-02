@@ -1,7 +1,8 @@
 <script lang="ts">
   import { RANGES, siteIcon, type HostRow, type Range } from "$lib/api";
-  import { bytes, count, hostLines } from "$lib/format";
+  import { bytes, count, hostLines, hostNetwork, localPlace } from "$lib/format";
   import { drawer } from "$lib/host/drawer.svelte";
+  import Flag from "./Flag.svelte";
   import Tile from "./Tile.svelte";
 
   let {
@@ -31,7 +32,8 @@
   </div>
   <div class="rows">
     {#each hosts as h (h.host)}
-      {@const network = h.asn ? `AS${h.asn} ${h.network ?? ""}` : ""}
+      {@const network = hostNetwork(h)}
+      {@const place = localPlace(h)}
       {@const lines = hostLines(h)}
       <div
         class="hrow pick"
@@ -53,8 +55,13 @@
           {#if lines.detail}<span class="ell">{lines.detail}</span>{/if}
         </div>
         <div class="loc">
-          {#if h.country}<span class="stamp">{h.country}</span>{/if}
-          <span class="ell">{h.city ?? ""}</span>
+          {#if place}
+            <Flag title={place} />
+            <span class="ell">{place}</span>
+          {:else}
+            {#if h.country}<Flag code={h.country} />{/if}
+            <span class="ell">{h.city ?? ""}</span>
+          {/if}
         </div>
         <div class="ell mute" title={network}>{network}</div>
         <div class="num r">{packets ? count(h.packets) : "n/a"}</div>

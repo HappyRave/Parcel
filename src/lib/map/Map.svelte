@@ -17,6 +17,7 @@
   } from "$lib/api";
   import { bytes, count, rate } from "$lib/format";
   import { change, settings } from "$lib/settings.svelte";
+  import Flag from "$lib/live/Flag.svelte";
   import Tile from "$lib/live/Tile.svelte";
   import { drawer, focus, followScope, openHost } from "$lib/host/drawer.svelte";
   import { activeBounds, dotMatrixPath, makeProjector, type Bounds, type MapFraming } from "./world";
@@ -424,7 +425,7 @@
 
       {#if hovered}
         <div class="tip" style:left="{Math.min(hovered.x + 12, Math.max(12, width - 210))}px" style:top="{Math.max(12, hovered.y - 36)}px">
-          <div class="tip-title"><span class="stamp">{hovered.country}</span> <b>{hovered.city}</b></div>
+          <div class="tip-title"><Flag code={hovered.country} /> <b>{hovered.city}</b></div>
           <div class="num tip-sub">
             <span class="in">↓ {bytes(hovered.down)}</span> · <span class="out">↑ {bytes(hovered.up)}</span> · {count(hovered.distanceKm)} km
           </div>
@@ -521,7 +522,7 @@
         <div class="rows">
           {#each view?.countries ?? [] as c (c.code)}
             <button class="crow" onclick={() => (selectedPlace = c.code)}>
-              <span class="stamp">{c.code}</span>
+              <Flag code={c.code} />
               <span class="ell">
                 <b>{c.name}</b>
                 {#if c.services.length > 0}<span class="mute svcs"> · {c.services.join(", ")}</span>{/if}

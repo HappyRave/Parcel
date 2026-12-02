@@ -10,7 +10,8 @@
     type HostView,
     type Range,
   } from "$lib/api";
-  import { bytes, clock, count, dayLabel, daySpan, hostLines } from "$lib/format";
+  import { bytes, clock, count, dayLabel, daySpan, hostLines, localPlace } from "$lib/format";
+  import Flag from "$lib/live/Flag.svelte";
   import Tile from "$lib/live/Tile.svelte";
   import { makeProjector, dotMatrixPath } from "$lib/map/world";
   import HostGraph from "./HostGraph.svelte";
@@ -58,6 +59,7 @@
 
   const lines = $derived(view ? hostLines({ ...view, addrs: view.device || view.maker ? view.addrs : [] }) : null);
   const lan = $derived(view !== null && view.service === "Local network");
+  const place = $derived(view ? localPlace(view) : null);
   const bareIp = $derived(view !== null && !lan && /^[\d.]+$|:/.test(view.host));
   const scopeLabel = $derived(
     drawer.scope.kind === "range" ? RANGES[drawer.scope.range].last : daySpan(drawer.scope.from, drawer.scope.to),
@@ -196,13 +198,13 @@
 
       <div class="facts">
         <div class="line">
-          {#if lan}
-            <span>Local network</span>
+          {#if place}
+            <span class="place"><Flag title={place} /><b>{place}</b></span>
             {#if view.maker}<span>{view.maker}</span>{/if}
             {#if /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(view.host)}<span>MAC <b>{view.host}</b></span>{/if}
           {:else}
             {#if view.country}
-              <span class="place"><span class="stamp">{view.country}</span><b>{view.city ?? ""}</b></span>
+              <span class="place"><Flag code={view.country} /><b>{view.city ?? ""}</b></span>
             {/if}
             {#if view.asn}<span class="ell">AS{view.asn} {view.network ?? ""}</span>{/if}
           {/if}
@@ -428,15 +430,6 @@
     display: inline-flex;
     gap: 6px;
     align-items: center;
-  }
-  .stamp {
-    font: 700 10px var(--mono);
-    letter-spacing: 0.5px;
-    padding: 0 4px;
-    color: var(--kraft);
-    border: 1.5px dotted var(--kraft);
-    border-radius: 2px;
-    line-height: 13px;
   }
   .tot {
     display: grid;

@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { AppRate } from "$lib/api";
-  import { hostLines, rate } from "$lib/format";
+  import { hostLines, hostNetwork, localPlace, rate } from "$lib/format";
   import { drawer } from "$lib/host/drawer.svelte";
+  import Flag from "./Flag.svelte";
 
   let {
     apps,
@@ -51,7 +52,8 @@
       </thead>
       <tbody>
         {#each selected?.hosts ?? [] as h (h.host)}
-          {@const network = h.asn ? `AS${h.asn} ${h.network ?? ""}` : ""}
+          {@const network = hostNetwork(h)}
+          {@const place = localPlace(h)}
           {@const lines = hostLines(h)}
           <tr
             class:pick={onhost}
@@ -64,8 +66,13 @@
               {#if lines.detail}<span>{lines.detail}</span>{/if}
             </td>
             <td class="loc">
-              {#if h.country}<i class="stamp">{h.country}</i>{/if}
-              <span class="clip">{h.city ?? ""}</span>
+              {#if place}
+                <Flag title={place} />
+                <span class="clip">{place}</span>
+              {:else}
+                {#if h.country}<Flag code={h.country} />{/if}
+                <span class="clip">{h.city ?? ""}</span>
+              {/if}
             </td>
             <td class="clip dim" title={network}>{network}</td>
             <td class="r num in">{amount(h.down)}</td>
@@ -136,6 +143,9 @@
   .loc {
     white-space: nowrap;
   }
+  .loc :global(.flag) {
+    margin-right: 6px;
+  }
   .clip {
     display: inline-block;
     max-width: 140px;
@@ -146,17 +156,6 @@
   }
   td.clip {
     display: table-cell;
-  }
-  /* R2 P2: postage-stamp country codes, straight. */
-  .stamp {
-    font: normal 700 10px var(--mono);
-    letter-spacing: 0.5px;
-    padding: 0 4px;
-    margin-right: 6px;
-    color: var(--kraft);
-    border: 1.5px dotted var(--kraft);
-    border-radius: 2px;
-    line-height: 13px;
   }
   .svc b {
     font-weight: 600;
