@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -22,6 +23,36 @@ const NAME: &str = "Npcap";
 pub struct Npcap {
     stop: Arc<AtomicBool>,
     threads: Vec<JoinHandle<()>>,
+    /// GUIDs of the hardware adapters that were up at start, opened or not.
+    adapters: HashSet<String>,
+    /// A capture thread stopped on an error, e.g. its adapter was unplugged.
+    failed: Arc<AtomicBool>,
+}
+
+/// Tells when the capture no longer matches the adapters: one of them failed, or one came up
+/// (or Npcap arrived) since the start.
+pub struct AdapterWatch {
+    adapters: HashSet<String>,
+    failed: Arc<AtomicBool>,
+}
+
+impl AdapterWatch {
+    /// Blocking: reads the service list and the interface table.
+    pub fn changed(&self) -> bool {
+        if self.failed.load(Ordering::Relaxed) {
+            return true;
+        }
+        if !ready() {
+            return false;
+        }
+        adapters::hardware_up().is_ok_and(|up| has_new(&self.adapters, &up))
+    }
+}
+
+/// An adapter is up that the capture didn't see at its start. Adapters that went down are left
+/// alone: their thread waits for them.
+fn has_new(seen: &HashSet<String>, up: &HashSet<String>) -> bool {
+    !up.is_subset(seen)
 }
 
 fn failed(message: impl ToString) -> CaptureError {
@@ -73,10 +104,20 @@ fn load_npcap() -> Result<(), CaptureError> {
     Ok(())
 }
 
+impl Npcap {
+    pub fn watch(&self) -> AdapterWatch {
+        AdapterWatch {
+            adapters: self.adapters.clone(),
+            failed: self.failed.clone(),
+        }
+    }
+}
+
 impl CaptureSource for Npcap {
     fn start(&mut self, events: Sender<Event>) -> Result<(), CaptureError> {
         load_npcap()?;
         let hardware = adapters::hardware_up().map_err(|e| failed(format!("GetIfTable2: {e}")))?;
+        self.adapters.clone_from(&hardware);
         let devices: Vec<Device> = Device::list()
             .map_err(failed)?
             .into_iter()
@@ -103,6 +144,7 @@ impl CaptureSource for Npcap {
                 }
             };
             let (stop, events, local) = (self.stop.clone(), events.clone(), local.clone());
+            let failed = self.failed.clone();
             tracing::info!("{NAME}: capturing on {label}");
             self.threads.push(std::thread::spawn(move || {
                 let mut decoder = Decoder::new(local);
@@ -115,6 +157,7 @@ impl CaptureSource for Npcap {
                         Err(pcap::Error::TimeoutExpired) => {}
                         Err(e) => {
                             tracing::error!("{NAME}: {label}: {e}");
+                            failed.store(true, Ordering::Relaxed);
                             break;
                         }
                     }
@@ -134,5 +177,44 @@ impl CaptureSource for Npcap {
                 tracing::error!("{NAME}: a capture thread panicked");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(guids: &[&str]) -> HashSet<String> {
+        guids.iter().map(|&g| g.to_owned()).collect()
+    }
+
+    #[test]
+    fn an_adapter_coming_up_is_new() {
+        assert!(has_new(&set(&["{A}"]), &set(&["{A}", "{B}"])));
+    }
+
+    #[test]
+    fn the_first_adapter_after_none_is_new() {
+        assert!(has_new(&set(&[]), &set(&["{A}"])));
+    }
+
+    #[test]
+    fn an_adapter_going_down_is_not_new() {
+        assert!(!has_new(&set(&["{A}", "{B}"]), &set(&["{A}"])));
+        assert!(!has_new(&set(&["{A}"]), &set(&[])));
+    }
+
+    #[test]
+    fn the_same_adapters_are_not_new() {
+        assert!(!has_new(&set(&["{A}"]), &set(&["{A}"])));
+    }
+
+    #[test]
+    fn a_failed_thread_is_a_change() {
+        let watch = AdapterWatch {
+            adapters: set(&[]),
+            failed: Arc::new(AtomicBool::new(true)),
+        };
+        assert!(watch.changed());
     }
 }

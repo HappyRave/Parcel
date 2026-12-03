@@ -740,6 +740,11 @@ pub fn run() {
             });
             tray::setup(app.handle())?;
             tauri::async_runtime::spawn(keep_linked(app.handle().clone()));
+            // Windows are built last (`create: false` in the config): a page's first command
+            // must find every piece of state managed.
+            for window in app.config().app.windows.clone() {
+                tauri::WebviewWindowBuilder::from_config(app, &window)?.build()?;
+            }
             Ok(())
         })
         .on_window_event(|window, event| match (window.label(), event) {

@@ -30,9 +30,12 @@ repairs an existing registration (points it at this exe, starts it). `install_np
 service for the installer (`Request::FetchNpcap`: `npcap_fetch.rs` reads npcap.com's home page
 for `dist/npcap-<version>.exe`, downloads it to `npcap\` in the data folder and checks its
 Authenticode signature with WinVerifyTrust; ignored test `real_installer_downloads_and_checks_out`),
-then opens it elevated and waits. A run that started without Npcap polls every 3 s
-(`npcap::ready`: wpcap.dll + the `npcap` driver running) and restarts its capture in-process
-with Npcap (`runner::session`; the live seconds survive, clients reconnect). DB-IP downloads
+then opens it elevated and waits. Every run polls every 3 s (`npcap::AdapterWatch`) and restarts
+its capture in-process (`runner::session`; the live seconds survive, clients reconnect) when
+Npcap is ready (wpcap.dll + the `npcap` driver running) and a hardware adapter is up that the
+capture didn't see at its start (Npcap just installed, an adapter plugged in or back), or when a
+capture thread failed (adapter removed, e.g. a USB NIC during a router restart). An adapter that
+only goes down keeps its thread. DB-IP downloads
 report bytes (`Status.geo_progress`). Later, the "Not recording" banner opens the service step
 and the "ETW only" banner the Npcap step. `pnpm package` builds the release service, ships it as a
 Tauri sidecar (`tauri.bundle.conf.json`, `scripts/sidecar.mjs`), builds the signed NSIS installer,
@@ -269,7 +272,9 @@ src-tauri               keeps one pipe Connection, live.rs builds the Live view,
                         `icon` URI scheme (in lib.rs), setup.rs the first-run wizard, elevate.rs
                         UAC launches, app_stats.rs Parcel's CPU & RAM monitor (app, WebView2,
                         parcel-service via NtQuerySystemInformation), updater.rs GitHub Releases
-                        update checks/installs; emits `live`, `service`, `settings`,
+                        update checks/installs; windows are `create: false` in tauri.conf.json
+                        and built at the end of the setup hook (Tauri builds config windows
+                        before it, and a page's first command would find state unmanaged); emits `live`, `service`, `settings`,
                         `update-progress`; commands `service_state`, `history`, `usage`,
                         `host_detail`, `breakdown`,
                         `select_app`, `set_range`, `map_view`, `flow_view`, `home_presets`,

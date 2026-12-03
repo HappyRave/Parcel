@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Parcel",
         "width": 1280,
         "height": 800,
@@ -24,6 +25,7 @@
         "label": "tray",
         "title": "Parcel",
         "url": "/tray",
+        "create": false,
         "width": 380,
         "height": 400,
         "resizable": false,

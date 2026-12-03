@@ -7,7 +7,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
-use parcel_core::capture::{CaptureError, CaptureSource};
+use parcel_core::capture::CaptureSource;
 use parcel_core::event::Event;
 use parcel_core::geo::Geo;
 use parcel_core::store::{Recorder, Store};
@@ -17,7 +17,7 @@ use tokio::sync::broadcast;
 
 use crate::capture::etw::Etw;
 use crate::capture::lan::LanTable;
-use crate::capture::npcap::{self, Npcap};
+use crate::capture::npcap::{AdapterWatch, Npcap};
 use crate::capture::ports::PortTable;
 use crate::favicon::Favicons;
 use crate::npcap_fetch::NpcapFetcher;
@@ -26,7 +26,7 @@ use crate::{data, dbip, history};
 
 /// Seconds of ticks kept for new clients: the Live graph's 5-minute window.
 const RECENT: usize = 300;
-/// How often a run without Npcap looks for a fresh install.
+/// How often a run checks Npcap's adapters (and, without Npcap, for a fresh install).
 const NPCAP_POLL: Duration = Duration::from_secs(3);
 
 /// What outlives a restart of the capture: downloads, caches and the live graph's seconds.
@@ -42,13 +42,13 @@ struct Shared {
 
 enum End {
     Stopped(Result<(), String>),
-    /// Npcap was installed while we ran without it: capture again with it.
-    NpcapArrived,
+    /// Npcap arrived, an adapter came up, or one failed (unplugged): capture again.
+    AdaptersChanged,
 }
 
 /// Captures, records and serves the app until `stop` completes. Shared by console mode
 /// (Ctrl+C) and the Windows service (the Service Control Manager's stop). When Npcap gets
-/// installed meanwhile, the capture restarts with it in this process.
+/// installed meanwhile or the adapters change, the capture restarts in this process.
 ///
 /// # Errors
 /// A message when setup fails or the pipe server stops on its own.
@@ -78,8 +78,8 @@ pub fn run(record: Option<&Path>, stop: impl Future<Output = ()>) -> Result<(), 
     loop {
         match session(&runtime, &shared, record, append, stop.as_mut())? {
             End::Stopped(result) => return result,
-            End::NpcapArrived => {
-                tracing::info!("Npcap is installed: restarting the capture with it");
+            End::AdaptersChanged => {
+                tracing::info!("Npcap or its adapters changed: restarting the capture");
                 append = true;
             }
         }
@@ -122,8 +122,7 @@ fn session(
     let mut lan = LanTable::default();
     let npcap_result = npcap.start(events.clone());
     let npcap_on = npcap_result.is_ok();
-    // Only a missing Npcap is worth watching for: any other failure would restart in a loop.
-    let npcap_missing = matches!(npcap_result, Err(CaptureError::NotInstalled(_)));
+    let adapters = npcap.watch();
     if let Err(e) = npcap_result {
         tracing::warn!("{e}");
     }
@@ -186,7 +185,7 @@ fn session(
         tokio::select! {
             r = pipe::serve(PIPE_NAME, ticks, greet, answer) => End::Stopped(r.map_err(|e| e.to_string())),
             () = stop => End::Stopped(Ok(())),
-            () = npcap_arrives(npcap_missing) => End::NpcapArrived,
+            () = adapters_change(adapters) => End::AdaptersChanged,
         }
     });
 
@@ -202,18 +201,16 @@ fn session(
     Ok(end)
 }
 
-/// Completes once Npcap is ready, if it was missing; never otherwise.
-async fn npcap_arrives(missing: bool) {
-    if !missing {
-        return std::future::pending().await;
-    }
+/// Completes once the capture no longer matches Npcap's adapters.
+async fn adapters_change(watch: AdapterWatch) {
+    let watch = Arc::new(watch);
     loop {
         tokio::time::sleep(NPCAP_POLL).await;
-        if tokio::task::spawn_blocking(npcap::ready)
-            .await
-            .unwrap_or(false)
-        {
-            return;
+        let watch = watch.clone();
+        match tokio::task::spawn_blocking(move || watch.changed()).await {
+            Ok(true) => return,
+            Ok(false) => {}
+            Err(e) => tracing::error!("Npcap adapter check: {e}"),
         }
     }
 }
